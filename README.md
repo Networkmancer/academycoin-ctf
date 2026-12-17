@@ -44,7 +44,6 @@ In the serving terminal, **Ctrl+C** stops the server. Run these commands individ
 ## Teach or maintain
 
 - [Facilitation notes](TEACHING.md) cover setup, timing and a short debrief without answers.
-- [Publish with GitHub Pages](GITHUB-PAGES.md) explains deployment, verification, upgrades and rebuilding.
 - `src/` contains editable sources. Run `python3 build.py` from the project root after changing them. The generated script and checksum live in `docs/` alongside the standalone portal.
 - This is an open-book exercise. The code and opt-in help are readable. Anyone wanting the puzzle experience should start with the student guide.
 
