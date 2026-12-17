@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AcademyCoin • Fictional Linux &amp; networking lab</title>
+  <meta name="description" content="A beginner Linux and networking mini-CTF. Download a local simulation and investigate four questionable business practices.">
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --bg: #090b0f;
+      --panel: #11151c;
+      --panel-2: #171d26;
+      --text: #e7f4ec;
+      --muted: #9aa7a0;
+      --green: #43ff8f;
+      --green-dark: #0e8f4d;
+      --yellow: #ffd84d;
+      --red: #ff4d5a;
+      --blue: #42b8ff;
+      --border: #2a333f;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 0%, rgba(67,255,143,.08), transparent 28%),
+        radial-gradient(circle at 100% 20%, rgba(66,184,255,.07), transparent 24%),
+        linear-gradient(180deg, #080a0d 0%, #0b0e13 60%, #06080a 100%);
+      font-family: "Courier New", Courier, monospace;
+      line-height: 1.45;
+    }
+
+    .scanlines {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,.018) 0,
+        rgba(255,255,255,.018) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      mix-blend-mode: screen;
+      z-index: 999;
+    }
+
+    .top-warning {
+      background: #2a070a;
+      color: #ffd6d8;
+      border-bottom: 2px solid var(--red);
+      text-align: center;
+      padding: 8px 12px;
+      font-weight: bold;
+      letter-spacing: .04em;
+      font-size: 14px;
+    }
+
+    .wrap {
+      width: min(1060px, calc(100% - 24px));
+      margin: 0 auto;
+      padding: 24px 0 48px;
+    }
+
+    .masthead {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 22px;
+      align-items: center;
+      border: 1px solid var(--border);
+      background: rgba(17,21,28,.92);
+      padding: 20px;
+      box-shadow: 0 0 0 1px rgba(67,255,143,.08), 0 22px 60px rgba(0,0,0,.45);
+    }
+
+    .coin {
+      width: 138px;
+      height: 138px;
+      display: block;
+      filter: drop-shadow(0 0 18px rgba(67,255,143,.18));
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 5vw, 54px);
+      letter-spacing: -.03em;
+      color: var(--green);
+      text-shadow: 0 0 16px rgba(67,255,143,.28);
+    }
+
+    .subtitle {
+      margin: 0;
+      color: #c5d0ca;
+      font-size: clamp(14px, 2.1vw, 19px);
+    }
+
+    .trust-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .badge {
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      background: #0d1117;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .badge.good { border-color: rgba(67,255,143,.45); color: var(--green); }
+    .badge.warn { border-color: rgba(255,216,77,.45); color: var(--yellow); }
+    .badge.bad { border-color: rgba(255,77,90,.45); color: #ff9ba2; }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.45fr .75fr;
+      gap: 18px;
+      margin-top: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      background: rgba(17,21,28,.94);
+      padding: 20px;
+      box-shadow: 0 16px 44px rgba(0,0,0,.28);
+    }
+
+    .download-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .download-card::after {
+      content: "VERIFIED-ish";
+      position: absolute;
+      right: -42px;
+      top: 18px;
+      transform: rotate(34deg);
+      width: 180px;
+      padding: 5px 0;
+      text-align: center;
+      color: #0a0d0b;
+      background: var(--yellow);
+      font-weight: bold;
+      font-size: 12px;
+      letter-spacing: .08em;
+    }
+
+    .eyebrow {
+      color: var(--blue);
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    h2, h3 { margin-top: 0; }
+    h2 { font-size: 25px; }
+    h3 { font-size: 17px; color: #dbe6df; }
+
+    .download-button {
+      display: block;
+      margin: 22px 0 10px;
+      padding: 20px 18px;
+      text-align: center;
+      color: #07120b;
+      background: linear-gradient(180deg, #61ff9f, #33db7c);
+      border: 3px outset #85ffb6;
+      text-decoration: none;
+      font-weight: 900;
+      font-size: clamp(22px, 4vw, 38px);
+      letter-spacing: .02em;
+      text-shadow: 0 1px 0 rgba(255,255,255,.45);
+      box-shadow: 0 0 24px rgba(67,255,143,.2);
+    }
+
+    .download-button:active { border-style: inset; transform: translateY(1px); }
+
+    .microcopy {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .filename {
+      display: inline-block;
+      color: var(--green);
+      background: #080b0f;
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .stat {
+      border: 1px solid var(--border);
+      background: #0c1016;
+      padding: 12px;
+    }
+
+    .stat b {
+      display: block;
+      color: var(--green);
+      font-size: 20px;
+      margin-bottom: 2px;
+    }
+
+    .stat span { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+
+    .terminal {
+      margin-top: 14px;
+      background: #050705;
+      border: 1px solid #26412f;
+      padding: 12px 14px;
+      color: #a9ffbf;
+      font-size: 13px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    .ad {
+      margin-top: 18px;
+      border: 3px dashed var(--yellow);
+      background: linear-gradient(135deg, #3d1e00, #201103 58%, #291600);
+      padding: 16px;
+      text-align: center;
+      box-shadow: inset 0 0 30px rgba(255,216,77,.06);
+    }
+
+    .ad-title {
+      color: var(--yellow);
+      font-weight: 900;
+      font-size: clamp(20px, 4vw, 31px);
+      margin-bottom: 5px;
+    }
+
+    .ad a {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 11px 18px;
+      border: 2px outset #ffef99;
+      background: var(--yellow);
+      color: #221600;
+      font-weight: 900;
+      text-decoration: none;
+    }
+
+    .section {
+      margin-top: 18px;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .step {
+      border: 1px solid var(--border);
+      background: #0c1016;
+      padding: 14px;
+    }
+
+    .step .num {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      background: var(--green-dark);
+      color: white;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    code {
+      color: #bfffd5;
+      background: #060906;
+      border: 1px solid #203428;
+      padding: 2px 5px;
+    }
+
+    .fineprint {
+      color: #7d8982;
+      font-size: 11px;
+    }
+
+    .blink {
+      animation: blink 1.15s steps(2,start) infinite;
+    }
+
+    @keyframes blink { 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+      color: #68746d;
+      font-size: 11px;
+    }
+
+    .legal {
+      border-left: 3px solid var(--red);
+      padding-left: 12px;
+      color: #b8c1bb;
+    }
+
+    @media (max-width: 760px) {
+      .masthead { grid-template-columns: 1fr; text-align: center; }
+      .coin { margin: 0 auto; width: 112px; height: 112px; }
+      .trust-row { justify-content: center; }
+      .hero-grid { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; }
+    }
+    .top-warning span{font:13px/1.45 system-ui,sans-serif;letter-spacing:0}
+    a{color:var(--blue)}.microcopy,.fineprint,.footer{color:#a6b6ae}
+    .microcopy{line-height:1.8}.fineprint,.joke{font-size:12px}
+    .joke{margin-top:7px;color:#ffe9a5}.blink{animation:none}
+    .card,.step,.stat,.masthead>div{min-width:0;overflow-wrap:anywhere}
+    .download-card h2{padding-right:51px;line-height:1.2}
+    .download-button:hover{filter:brightness(1.09)}.stat b{font-size:clamp(16px,1.75vw,20px)}
+    .ad{padding:12px}.ad-title{line-height:1.12}
+    @media(max-width:950px){.hero-grid{grid-template-columns:1.3fr 1fr}.card{padding:14px}}
+    @media(max-width:760px){.hero-grid{grid-template-columns:1fr}.wrap{padding-top:12px}.card{padding:16px}.masthead{padding:14px;gap:10px}.coin{width:78px;height:78px}.eyebrow{max-width:80%}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="top-warning">CLASSROOM SIMULATION &nbsp; // &nbsp; Linux &amp; networking mini-CTF<br>
+    <span>This fictional crypto parody is for education only. No real gambling, currency, investment, prizes or affiliation with any token, exchange or school.</span></div>
+
+  <main class="wrap">
+    <section class="masthead">
+      <svg class="coin" viewBox="0 0 200 200" role="img" aria-label="AcademyCoin logo">
+        <defs>
+          <radialGradient id="coinFill" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#9dffc4"/>
+            <stop offset="45%" stop-color="#43ff8f"/>
+            <stop offset="100%" stop-color="#0e8f4d"/>
+          </radialGradient>
+          <filter id="shadow"><feDropShadow dx="0" dy="5" stdDeviation="4" flood-opacity="0.5"/></filter>
+        </defs>
+        <circle cx="100" cy="100" r="88" fill="#06150d" stroke="#43ff8f" stroke-width="5" filter="url(#shadow)"/>
+        <circle cx="100" cy="100" r="72" fill="url(#coinFill)" stroke="#d8ffe7" stroke-width="3"/>
+        <circle cx="100" cy="100" r="58" fill="none" stroke="#0a6f3b" stroke-width="3" stroke-dasharray="5 8"/>
+        <path d="M64 132 L95 62 L108 62 L136 132 L119 132 L111 111 L88 111 L80 132 Z M94 96 L105 96 L100 80 Z" fill="#07150c"/>
+        <path d="M70 141 H130" stroke="#07150c" stroke-width="7" stroke-linecap="round"/>
+        <text x="100" y="168" text-anchor="middle" font-size="14" font-family="Courier New" font-weight="bold" fill="#07150c">ACAD</text>
+      </svg>
+
+      <div>
+        <h1>ACADEMYCOIN</h1>
+        <p class="subtitle">Secure Casino Deployment Package &amp; Decentralized Wealth Acceleration Toolkit</p>
+        <div class="trust-row">
+          <span class="badge good">100% Hacker Proof</span>
+          <span class="badge warn">Military Grade Encoding</span>
+          <span class="badge bad">0 Known Refunds</span>
+          <span class="badge">Linux Compatible</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero-grid">
+      <div class="card download-card">
+        <div class="eyebrow">Official-ish installer mirror #7</div>
+        <h2>Your Application Has Been Approved</h2>
+        <p>
+          Congratulations. Our blockchain-adjacent algorithm has selected you for an exciting business opportunity.
+          No account, identity verification, or responsible decision-making required.
+        </p>
+
+        <a class="download-button" href="./install_casino.sh" download="install_casino.sh">DOWNLOAD NOW!!!</a>
+        <div class="microcopy">Kali / Debian / Ubuntu &nbsp;·&nbsp; Bash + Python 3.9+ &nbsp;·&nbsp; No sudo<br>
+          <a href="./install_casino.sh" download>install_casino.sh</a> &nbsp; | &nbsp;
+          <a href="./install_casino.sh.sha256" download>SHA-256</a> &nbsp; | &nbsp; <a href="#instructions">Lab instructions</a></div>
+        <div class="terminal">cd ~/Downloads
+less install_casino.sh
+chmod +x install_casino.sh
+./install_casino.sh
+cd ~/casino
+./start.sh</div>
+        <p class="fineprint">Inspect the script first. Press Q to leave the viewer. Only proceed if you trust the source.</p>
+      </div>
+
+      <aside class="card">
+        <div class="eyebrow">Peer-reviewed by our founders</div>
+        <h3>Global Adoption*</h3>
+        <div class="stats">
+          <div class="stat"><b>1,337,420</b><span>Downloads</span></div>
+          <div class="stat"><b>★★★★★</b><span>User Rating</span></div>
+          <div class="stat"><b>0</b><span>Reported Problems*</span></div>
+          <div class="stat"><b>∞%</b><span>Potential ROI</span></div>
+        </div>
+        <p class="fineprint">*Fictional figures. All complaints are forwarded to the nearest recycling bin.</p>
+
+        <div class="ad">
+          <div class="ad-title blink">FREE 1,000 ACAD AIRDROP</div>
+          <div>Wallet verification not required. Common sense discouraged.</div>
+          <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer">CLAIM FREE COINS</a><div class="joke">Parody ad · opens YouTube ↗</div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card section" id="instructions">
+      <div class="eyebrow">Three-step deployment &nbsp; // &nbsp; 30–45 min</div>
+      <h2>Install AcademyCoin Before the Market Notices</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <h3>Download</h3>
+          <p>Save the script to Downloads on your Linux VM. Check the source with <code>less</code>. Exit with Q.</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <h3>Launch locally</h3>
+          <p>Use the commands above, one at a time. Leave the terminal open. Firefox should open <code>http://127.0.0.1:7777/</code>.</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <h3>Question everything</h3>
+          <p>Try two spins. Investigate in a second terminal. Find all four ways the casino trusts local data. Use Check findings for free.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section">
+      <div class="eyebrow">Security &amp; compliance</div>
+      <h2>Frequently Avoided Questions</h2>
+      <p><strong>Is the casino hacker-proof?</strong><br>
+      AcademyCoin passed every internal review conducted by AcademyCoin. Check our work.</p>
+      <p><strong>Where did you go after the download?</strong><br>
+      The download page runs on GitHub Pages over HTTPS. Your local Python server uses HTTP on your own machine. Our cloud budget is now zero.</p>
+      <p><strong>My browser flagged the file. What now?</strong><br>
+      Stop and check with your instructor. Keep browser protections enabled. Our marketing department has no authority here.</p>
+      <p><strong>What if I get stuck?</strong><br>
+      Open the numbered hints or read <code>~/casino/readme.txt</code>. Press Ctrl+C in the serving terminal to stop. In <code>~/casino</code>, use <code>./reboot.sh</code> to restart, <code>./reset.sh</code> to restore the game while keeping discoveries, or <code>./uninstall.sh</code> to remove it.</p>
+    </section>
+
+    <section class="card section legal">
+      <h3>Important Investor Disclosure</h3>
+      <p>
+        AcademyCoin is an intentionally insecure educational application used for networking and Linux practice.
+        The script installs a local lab in your home directory. It asks for no personal data and sends no game data to the host. Stay within your own lab.
+        Do not treat random shell scripts from actual sketchy websites with this level of enthusiasm.
+      </p>
+    </section>
+
+    <div class="footer">
+      AcademyCoin Holdings International Educational Technologies Unlimited LLC-ish<br>
+      "If the house always wins, become the house."
+    </div>
+  </main>
+</body>
+</html>

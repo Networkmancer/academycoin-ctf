@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# AcademyCoin v3 | classroom simulation | inspect before running
+set -euo pipefail
+if (( EUID == 0 )); then echo 'Use your regular student account without sudo.' >&2; exit 1; fi
+command -v python3 >/dev/null || { echo 'Python 3.9+ is required.' >&2; exit 1; }
+python3 -I -B - <<'ACADEMYCOIN_INSTALL'
+import fcntl, os, stat, subprocess, sys, tempfile
+from pathlib import Path
+if sys.version_info < (3,9):
+    raise SystemExit('Use Python 3.9 or newer.')
+os.umask(0o077)
+target = Path.home() / 'casino'
+if target.is_symlink() or (target.exists() and not target.is_dir()):
+    raise SystemExit('Unexpected ~/casino path. Nothing changed.')
+target.mkdir(mode=0o700,exist_ok=True)
+os.chdir(target)
+folder = os.open('.',os.O_RDONLY)
+if os.fstat(folder).st_uid != os.geteuid():
+    raise SystemExit('This folder belongs to another account.')
+try:
+    fcntl.flock(folder,fcntl.LOCK_EX|fcntl.LOCK_NB)
+except BlockingIOError:
+    raise SystemExit('Stop the casino with Ctrl+C before installing.')
+marker = Path('.academycoin-v3')
+sign = 'AcademyCoin local lab / 3\n'
+fresh = not os.listdir('.')
+if not fresh and (marker.is_symlink() or not marker.is_file() or marker.read_text()!=sign):
+    raise SystemExit('Unrecognized or older ~/casino. Stop the old server and move the folder to a safe backup first.')
+payload = {
+# GENERATED FILES
+}
+for name in payload:
+    if os.path.lexists(name):
+        st=os.lstat(name)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_nlink!=1:
+            raise SystemExit('Unexpected file or link in program files. Nothing changed.')
+if fresh:
+    marker.write_text(sign)
+for name,source in payload.items():
+    with tempfile.NamedTemporaryFile('w',dir='.',delete=False,encoding='utf8') as f:
+        f.write(source)
+    os.chmod(f.name,0o500 if name.endswith('.sh') else 0o400)
+    os.replace(f.name,name)
+if fresh:
+    subprocess.run([sys.executable,'-I','-B','desk.py','init'],check=True)
+else:
+    print('Program refreshed. Existing data and discoveries kept.')
+ACADEMYCOIN_INSTALL
+cd -- "$HOME/casino"
+printf '\nAcademyCoin v3 installed in %s\n\n' "$PWD"
+ls
+printf '\nNext, run these two lines in your terminal\n\n  cd ~/casino\n  ./start.sh\n\nGuide: cat ~/casino/readme.txt\n'
