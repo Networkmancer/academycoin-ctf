@@ -1,41 +1,44 @@
 # AcademyCoin Casino
 
-AcademyCoin pitches a once-in-a-lifetime crypto investment. **The casino is rigged against your students. Can they rig it back?**
+**The casino is rigged against your students. Can they rig it back?**
 
-In this beginner Linux capture the flag (CTF) activity, students run a fictional casino on their own computer. They play in a browser and use a terminal to investigate **four ways the casino trusts local data**.
+AcademyCoin promises new investors ten fictional coins and a chance to make millions. The founders have audited their own crypto casino. They’re pleased to report that it’s hacker-proof.
 
-**Estimated time** · 30–45 minutes with a prepared Linux environment. Completion times vary.
+In this beginner Linux capture the flag (CTF) activity, students put that claim to the test. They play in a browser and use a terminal to find **four ways the casino trusts local data**.
 
-Use AcademyCoin as an independent lab, a group investigation or a supplemental challenge. Students can try their luck on the first two spins themselves, or you can demonstrate the opening.
+Use AcademyCoin as an independent lab, a group investigation or a supplemental challenge.
 
-[Open the investor welcome package (PDF)](docs/AcademyCoin-Student-Guide.pdf) · [Visit the download page](https://networkmancer.github.io/academycoin-ctf/)
+**Estimated time** · 30–45 minutes with a prepared Linux environment.
+
+## Get started
+
+| Resource | What you’ll find |
+| --- | --- |
+| [Student Guide (PDF)](docs/AcademyCoin-Student-Guide.pdf) | The investor welcome package, with instructions for installing, playing and resuming the investigation. |
+| [Download page](https://networkmancer.github.io/academycoin-ctf/) | The founders’ pitch and the Linux installer. |
+| [Troubleshooting Guide (PDF)](docs/AcademyCoin-Troubleshooting.pdf) | Help with startup, port conflicts and recovery, without revealing the findings. |
+| [Instructor Guide (PDF) · spoilers](guides/AcademyCoin-Instructor-Guide.pdf) | Preparation notes, an optional opening demonstration, the answer key and debrief questions. |
 
 ![AcademyCoin at the start of a game with 10 ACAD and four undiscovered findings](screenshots/welcome.png)
 
-## What students do
+## What students investigate
 
-In this satire of a crypto rug pull, everyone starts with ten fictional coins, a chance to make millions and the founders’ assurance that the casino is hacker-proof. Students audit that claim.
+What does the casino remember between spins? Where does it get that information?
 
-The four findings can be completed in any order. Students explore their own copy, compare files with what they see in the browser and use **Check findings** to track progress. Progressive hints are available in `~/casino/Hints/`.
+Each student runs a local copy of the casino and compares what happens on screen with what they find in hidden files, encoded records, configuration files and logs. To explain a finding, they trace a change on disk to a decision the server made and a result in the browser.
 
-Along the way, students work with Linux directories, permissions, hidden files, encoded records, configuration files and logs. To explain a finding, they connect what changed on disk with what the server accepted and what appeared in the browser.
+Students can tackle the four findings in any order and use **Check findings** to track their progress. The casino’s entire investor support department lives in `~/casino/Hints/`, with three progressive hints for each finding.
 
-**Optional networking extension.** Students can compare browser actions with requests in the local server log and explain how two spins with different payouts both returned HTTP 200.
+**Optional networking extension** · Students compare browser actions with the local server log. How can two spins with very different payouts both return HTTP 200?
 
 ## What each student needs
 
-- **Prior experience.** Students should be comfortable navigating directories in a terminal, listing files and saving changes in a text editor. No programming experience is required.
-- **Environment.** A Kali, Debian or Ubuntu desktop or virtual machine (VM) with a regular user account, Bash, Python 3.9 or newer, common Linux utilities, a browser and a text editor.
-- **Local access.** The installer starts a server at `127.0.0.1:7777`. Port 7777 must be available. Students leave that terminal open and investigate in a second one. If the casino runs in a VM, open the browser there too.
+- **Experience.** Students should be comfortable moving between directories, listing files in a terminal and saving changes in a text editor. No programming experience is required.
+- **Linux environment.** A desktop or virtual machine (VM) running Kali Linux, Ubuntu, Debian or another compatible Debian-based distribution. Students need a regular user account and permission to run the installer.
+- **Software.** Bash, Python 3.9 or newer, standard Linux utilities, a browser and a text editor.
 
-All four findings work offline after installation.
+The installer starts a local server at `127.0.0.1:7777`. TCP port 7777 must be available. If the casino runs in a VM, the browser needs to run inside it too. All four findings work offline after installation.
 
-## Guides
+## Feedback
 
-| Resource | When to use it |
-| --- | --- |
-| [Student Guide](docs/AcademyCoin-Student-Guide.pdf) | Start here for installation, the investor pitch and the investigation. |
-| [Troubleshooting Guide](docs/AcademyCoin-Troubleshooting.pdf) | Share with students for startup problems, a busy port or help resuming a game. |
-| [Instructor Guide · spoilers](guides/AcademyCoin-Instructor-Guide.pdf) | Check preparation requirements, preview the optional opening and consult the answer key and debrief. |
-
-**What did your students notice first?** [Share feedback or report a problem](https://github.com/Networkmancer/academycoin-ctf/issues). Please leave student names and personal details out of public posts.
+What did your students notice first? [Share feedback or report a problem](https://github.com/Networkmancer/academycoin-ctf/issues). Please leave student names and personal details out of public posts.
