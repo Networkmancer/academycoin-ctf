@@ -19,7 +19,7 @@ Use AcademyCoin as an independent lab, a group investigation or a supplemental c
 | [Troubleshooting Guide (PDF)](docs/AcademyCoin-Troubleshooting.pdf) | Help with startup, port conflicts and recovery, without revealing the findings. |
 | [Instructor Guide (PDF) · spoilers](guides/AcademyCoin-Instructor-Guide.pdf) | Preparation notes, an optional opening demonstration, the answer key and debrief questions. |
 
-![AcademyCoin at the start of a game with 10 ACAD and four undiscovered findings](screenshots/welcome.png)
+![AcademyCoin running in a browser alongside two Linux terminals showing the local web server and the casino directory](screenshots/casino-terminal.png)
 
 ## What students investigate
 
