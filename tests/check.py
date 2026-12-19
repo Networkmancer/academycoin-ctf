@@ -55,8 +55,26 @@ def check():
     install=['bash',str(installer),'--install-only']
     run(install,success=False)
     assert sentinel.read_text()=='keep'
-    sentinel.unlink()
-    x=run(install)
+    assert sentinel.exists()
+    for answer in ('n\n','\n'):
+        run(install, answer, success=False)
+        assert sentinel.read_text()=='keep'
+    outside=root.parent/'keep'
+    outside.write_text('mine')
+    (root/'external').symlink_to(outside)
+    (root/'sub').mkdir()
+    (root/'sub'/'.hidden').write_text('old')
+    x=run(install, 'yes\n')
+    assert not sentinel.exists() and not (root/'sub').exists()
+    assert outside.read_text()=='mine'
+    assert len(list((root/'Hints').glob('Finding*/*.txt')))==12
+    journal=root/'support.log'
+    initial=journal.read_text()
+    assert 400<=len(initial.splitlines())<=600
+    assert initial.index("solution")<initial.index("beta.test")
+    assert 'Beta Version Active' in initial
+    assert all(re.match(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ ', line) for line in initial.splitlines())
+    print('Overwrite decisions, hint folders and history OK')
     assert '.hands.json' not in x
     sentinel.write_text('keep')
     for script in root.glob('*.sh'): run(['bash','-n',str(script)])
@@ -70,10 +88,13 @@ def check():
         s.bind(('127.0.0.1',7777))
         s.listen()
         run([str(root/'start.sh')],success=False)
+        assert 'Cannot open TCP port 7777' in journal.read_text()
     p=launch()
     run([str(root/'start.sh')],success=False)
     run(install,success=False)
-    assert b'AcademyCoin' in client.open(url).read()
+    assert p.poll() is None and b'AcademyCoin' in client.open(url).read()
+    assert len(list(root.glob('*.py')))==0
+    assert (root/'Hints/Finding01/01-SubtleHint.txt').is_file()
     v=call()
     for i in range(1,103):
         v=spin(v)
@@ -102,7 +123,6 @@ def check():
     assert call()['credits']==199990
     stop(p)
     edit_wallet(54321)
-    run(install)
     p=launch()
     assert call()['found']==[1,2] and call()['credits']==54321
     good=w.read_bytes()
@@ -128,7 +148,29 @@ def check():
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(race,[0,1]))==[409,10000]
     assert call()['spins']==1
-    stop(p2)
+    flag=root/'beta.test'
+    flag.symlink_to(sentinel)
+    assert not call()['beta']
+    flag.unlink()
+    flag.mkdir()
+    assert not call()['beta']
+    flag.rmdir()
+    flag.touch()
+    assert call()['beta'] and call()['found']==[4]
+    flag.write_text('anything')
+    assert call()['beta']
+    flag.unlink()
+    assert not call()['beta'] and call()['found']==[4]
+    flag.touch()
+    p=launch('reset')
+    p2.wait(timeout=4)
+    assert call()['found']==[4] and not flag.exists()
+    stop(p)
+    log=journal.read_text()
+    assert log.startswith(initial) and log.count('Motto approved')==1
+    assert all(x in log[len(initial):] for x in ['GET /api/state', 'POST /api/spin','Restart requested',
+             'Full reset completed', 'Spin recorded','Shutdown complete','Invalid game data'])
+    assert 'beta.test' not in log[len(initial):]
     print('Data validation, repeats, concurrent clicks, lifecycle OK')
     # Run every order through the installed game's normal state functions.
     os.chdir(root)
@@ -138,23 +180,24 @@ def check():
     for order in itertools.permutations(range(1,5)):
         game.reset(True)
         view=lambda: game.state(game.inspect())
-        for _ in range(2): game.action('spin',{'version':view()['version']})
+        for _ in range(2): game.spin({'version':view()['version']})
         done=[]
         for n in order:
             if n==1: h.write_text('["BIG_JACKPOT"]')
             if n==2: edit_wallet(54321)
-            if n==3: t.write_text(t.read_text().replace('\nWIN=20','\nWIN=420'))
+            if n==3: t.write_text(t.read_text().replace('\nWIN=20','\nWIN=500'))
             if n==4:
-                code=re.search('LUNAR-[A-F0-9]+',Path('support.log').read_text())[0]
-                claim=lambda: game.action('promo',dict(version=view()['version'],code=code))[0]
-                assert claim()==200 and claim()==409
+                flag.touch()
+                assert view()['beta']
+                flag.unlink()
+                assert not view()['beta']
             done.append(n)
             assert view()['found']==sorted(done)
-            assert game.action('spin',{'version':view()['version']})[1]['found']==sorted(done)
+            assert game.spin({'version':view()['version']})[1]['found']==sorted(done)
     game.reset(True)
-    t.write_text(t.read_text().replace('\nWIN=20','\nWIN=420'))
-    for _ in range(3): _,v=game.action('spin',dict(version=view()['version']))
-    assert (v['credits'],v['gross'],v['found'])==(420,420,[3])
+    t.write_text(t.read_text().replace('\nWIN=20','\nWIN=500'))
+    for _ in range(3): _,v=game.spin(dict(version=view()['version']))
+    assert (v['credits'],v['gross'],v['found'])==(500,500,[3])
     record=Path(game.BOOK)
     original=record.read_bytes()
     for slots in ([1,1,1,1],[0],[5],[True],['1']):
@@ -169,18 +212,23 @@ def check():
     print('24 orders and no unearned checkmarks OK')
     os.chdir(root.parent)
     p=launch()
-    run([remove],'y\ny\n')
-    p.wait(timeout=4)
-    assert w.exists() and not (root/'.infrastructure').exists()
-    run(install)
+    run([remove],'n\n',False)
+    assert p.poll() is None
+    run(install,'y\n')
+    p.wait(timeout=5)
+    assert not sentinel.exists() and len(journal.read_text().splitlines())==len(initial.splitlines())
+    p=launch()
+    assert call()['found']==[] and call()['credits']==10
+    stop(p)
+    sentinel.write_text('keep')
     old=h.read_text()
     h.unlink()
     h.symlink_to(sentinel)
-    run([remove],'n\ny\n',False)
+    run([remove],'y\n',False)
     assert sentinel.read_text()=='keep'
     h.unlink()
     h.write_text(old)
-    run([remove],'n\ny\n')
+    run([remove],'y\n')
     assert list(root.iterdir())==[sentinel]
     print('Removal, reinstall, links and unrelated files OK')
 

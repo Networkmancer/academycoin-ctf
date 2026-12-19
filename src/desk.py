@@ -13,13 +13,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HOME = Path.home() / 'casino'
-MARK = '.academycoin-v3'
+MARK = '.academycoin-v4'
 STOP = '.academycoin-stop'
-SIGN = 'AcademyCoin local lab / 3\n'
+SIGN = 'AcademyCoin local lab / 4\n'
 HOST,PORT = '127.0.0.1',7777
 URL = f'http://{HOST}:{PORT}'
-PROGRAM = ('.infrastructure/desk.py','.infrastructure/game.py','.infrastructure/_NO_CLUES_HERE.txt','index.html','readme.txt','start.sh','reset.sh','reboot.sh','uninstall.sh')
-STATE = ('player.dat','.hands.json','support.log','brand.pal','.audit-v3')
+HINTS = tuple(f'Hints/Finding{n:02}/{name}.txt' for n in range(1,5)
+              for name in ('01-SubtleHint','02-DirectHint','03-FinalHint'))
+PROGRAM = HINTS + ('.infrastructure/journal.py','.infrastructure/desk.py','.infrastructure/game.py','.infrastructure/_NO_CLUES_HERE.txt','index.html','readme.txt','start.sh','reset.sh','reboot.sh','uninstall.sh')
+STATE = ('player.dat','.hands.json','support.log','brand.pal','.audit-v4','beta.test')
 LOCK = threading.Lock()
 
 def abort(message):
@@ -64,35 +66,33 @@ def confirm(question):
         return False
 
 def remove(fd):
-    print('Keep game data and discoveries for a later reinstall?')
-    try:
-        keep = input('Keep saves [Y/n] ').strip().lower() not in ('n','no')
-    except EOFError:
-        abort('Cancelled.')
-    targets = PROGRAM if keep else PROGRAM+STATE+(MARK,)
+    targets = PROGRAM+STATE+(MARK,)
     print('Remove only these lab files in', HOME)
-    print('  '+'  '.join(targets))
-    if keep:
-        print('Keeping the data files and installation marker.')
+    for item in targets:
+        if os.path.lexists(item):
+            print('  '+item)
     if not confirm('Stop this lab and remove the listed files?'):
         abort('Cancelled. No changes made.')
     reserve(fd,True)
+    check_dirs()
     safe(targets)
     for name in targets:
         Path(name).unlink(missing_ok=True)
-    try:
-        Path('.infrastructure').rmdir()
-    except OSError:
-        print('Extra infrastructure files left in place.')
-    if not keep:
+    for folder in ['.infrastructure',*(f'Hints/Finding{n:02}' for n in range(1,5)), 'Hints']:
         try:
-            HOME.rmdir()  # Only succeeds if absolutely empty
+            Path(folder).rmdir()
+        except FileNotFoundError:
+            pass
         except OSError:
-            print('Remaining files left in place.')
+            print('Remaining files left in', folder)
+    try:
+        HOME.rmdir()
+    except OSError:
+        print('Extra files left in place.')
     print('AcademyCoin removed. The original download stays in Downloads.')
 
 class Desk(BaseHTTPRequestHandler):
-    server_version = 'AcademyCoin/3'
+    server_version = 'AcademyCoin/4'
     def setup(self):
         super().setup()
         self.connection.settimeout(4)
@@ -105,6 +105,19 @@ class Desk(BaseHTTPRequestHandler):
         message = '' if html else payload.get('result','')
         print(f'{self.client_address[0]}  {self.command} {ascii(self.path[:88])}  HTTP {status}  {message}', flush=True)
         raw = payload if html else json.dumps(payload).encode()
+        if message:
+            journal.record('INFO','game','Spin recorded')
+        if not html and payload.get('errors'):
+            journal.record('WARN','config','Invalid game data. Review file format.')
+        if status >= 400:
+            journal.record('ERROR' if status >= 500 else 'WARN','http',f'Request failed, status={status}')
+        # Keep the record to a single line and omit query strings and request bodies.
+        route = self.path.split('?',1)[0]
+        if route not in ('/', '/index.html', '/api/state', '/api/spin', '/favicon.ico'):
+            route = '/other'
+        protocol = 'HTTP/1.1' if self.request_version == 'HTTP/1.1' else 'HTTP/1.0'
+        journal.record('ACCESS', self.client_address[0],
+                       f'"{self.command} {route} {protocol}" {status} {len(raw)}')
         self.send_response(status)
         self.send_header('Content-Type', ('text/html' if html else 'application/json')+'; charset=utf-8')
         self.send_header('Content-Length',str(len(raw)))
@@ -123,9 +136,9 @@ class Desk(BaseHTTPRequestHandler):
             if self.path == '/api/state':
                 with LOCK:
                     return 200,game.state(game.inspect())
-            if self.path in ('/api/spin','/api/promo'):
+            if self.path == '/api/spin':
                 return 405,dict(error='Use the button in the casino.')
-        elif self.path in ('/api/spin','/api/promo'):
+        elif self.path == '/api/spin':
             if self.headers.get_content_type() != 'application/json':
                 return 415,dict(error='Expected JSON')
             try:
@@ -133,13 +146,13 @@ class Desk(BaseHTTPRequestHandler):
                 if not 0 < length <= 2048:
                     raise ValueError
                 body = json.loads(self.rfile.read(length),object_pairs_hook=game.unique)
-                fields = {'version','code'} if self.path.endswith('promo') else {'version'}
+                fields = {'version'}
                 if type(body) is not dict or body.keys()!=fields or not all(isinstance(v,str) for v in body.values()):
                     raise ValueError
             except (ValueError,RecursionError):
                 return 400,dict(error='Invalid request')
             with LOCK:
-                return game.action(self.path.split('/')[-1],body)
+                return game.spin(body)
         return 404,dict(error='No such page')
 
     def do_GET(self):
@@ -171,11 +184,17 @@ def browse():
     print('Open the URL above manually in your desktop browser.')
 
 def serve():
+    game.prepare_log()
+    journal.record('INFO','system','Starting AcademyCoin build=4.0 profile=local')
+    journal.record('INFO','network',f'Binding listener to {HOST}:{PORT}')
     try:
         server = LocalServer((HOST,PORT),Desk)
     except OSError:
-        abort('Cannot listen on TCP 7777. No browser opened.\nCheck for a running game or another program. See the port check in the Student Guide.')
+        journal.record('ERROR','network','Cannot open TCP port 7777')
+        abort('Cannot listen on TCP 7777. No browser opened.\nCheck for an existing casino or another program using this port.')
     with server:
+        journal.record('INFO','network','TCP listener established')
+        journal.record('INFO','system','Application startup completed')
         print('AcademyCoin  /  Python server on',URL+'/',flush=True)
         print('KEEP THIS TERMINAL OPEN. Closing it stops the casino.\nOpen a SECOND terminal for commands. Ctrl+C here stops play.')
         browse()
@@ -185,15 +204,25 @@ def serve():
                 server.handle_request()
         except KeyboardInterrupt:
             pass
+    journal.record('INFO','network','TCP listener closed')
+    journal.record('INFO','system','Shutdown complete')
     print('AcademyCoin closed.')
 
+def check_dirs():
+    for name in ('.infrastructure','Hints',*(f'Hints/Finding{i:02}' for i in range(1,5))):
+        if os.path.lexists(name):
+            info = os.lstat(name)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+                abort('Unexpected folder or link at '+name+'. Left untouched.')
+
 def main():
-    global game
+    global game, journal
     if os.geteuid()==0 or HOME.is_symlink() or (HOME.resolve()/'.infrastructure')!=Path(__file__).resolve().parent:
         abort('Use your normal account and the installed copy under ~/casino.')
     os.chdir(HOME)
     os.umask(0o077)
-    safe(PROGRAM+(MARK,STOP))
+    check_dirs()
+    safe(PROGRAM+(MARK,STOP,'support.log'))
     if Path(MARK).read_text()!=SIGN:
         abort('Missing installation marker. Check your folder.')
     fd = os.open('.',os.O_RDONLY)
@@ -202,7 +231,7 @@ def main():
         remove(fd)
         return
     sys.path.insert(0,str(HOME/'.infrastructure'))
-    import game
+    import game, journal
     if cmd not in (['init'],['start'],['reboot'],['reset'],['reset','--all']):
         abort('Use ./start.sh, ./reboot.sh, ./reset.sh [--all] or ./uninstall.sh.')
     if cmd == ['init']:
@@ -215,13 +244,20 @@ def main():
         full = '--all' in cmd
         safe(STATE)
         print('DECLARE CRYPTO BANKRUPTCY')
+        print('This replaces game edits.')
+        if game.beta_active():
+            print('This also removes beta.test.')
         if not confirm('Restore factory data and '+('erase ALL discoveries?' if full else 'keep discoveries?')):
             abort('Cancelled.')
     reserve(fd,cmd[0]!='start')
     if cmd[0]=='reset':
         safe(STATE)
         game.reset(full)
+        journal.record('INFO','system','Full reset completed' if full else 'Game data restored')
         print('Factory data restored. Opening the desk.')
+    if cmd[0]=='reboot':
+        game.prepare_log()
+        journal.record('INFO','system','Restart requested')
     serve()
 
 if __name__ == '__main__':

@@ -9,7 +9,6 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import re
 import signal
 import subprocess
 import tempfile
@@ -71,22 +70,17 @@ def run(page, expect, home, portal):
         label('#spins', '2')
         shots['02-opening.png'] = capture()
         page.emulate_media(reduced_motion='reduce')
-        page.locator('.slot').first.press('Enter')
-        for i in range(1, 4):
-            page.get_by_role('button', name=f'Hint {i} of 3').click()
-        page.once('dialog', lambda dialog: dialog.dismiss())
-        page.get_by_role('button', name='Show me how').click()
-        expect(page.locator('dialog pre')).to_have_count(0)
-        page.once('dialog', lambda dialog: dialog.accept())
-        page.get_by_role('button', name='Show me how').click()
-        expect(page.locator('dialog pre').first).to_be_visible()
+        expect(page.get_by_text('~/casino/Hints/',exact=True).first).to_be_visible()
+        page.locator('#guide').click()
+        expect(page.locator('dialog')).to_be_visible()
         page.keyboard.press('Escape')
+        expect(page.locator('dialog')).to_be_hidden()
         label('#count', '0/4 discovered')
         table = lab / 'brand.pal'
-        table.write_text(table.read_text().replace('\nWIN=20', '\nWIN=420'))
+        table.write_text(table.read_text().replace('\nWIN=20', '\nWIN=500'))
         check(1)
         page.locator('#spin').click()
-        label('#credits', '420')
+        label('#credits', '500')
         shots['03-discovery.png'] = capture()
         (lab / '.hands.json').write_text('["BIG_JACKPOT"]\n')
         check(2)
@@ -96,14 +90,18 @@ def run(page, expect, home, portal):
         wallet.write_bytes(base64.b64encode(json.dumps(data).encode()))
         check(3)
         label('#credits', '54,321')
-        code = re.search(r'LUNAR-[A-F0-9]+', (lab / 'support.log').read_text())[0]
-        page.locator('#code').fill(code)
-        page.get_by_role('button', name='Redeem').click()
-        label('#count', '4/4 discovered')
-        expect(page.locator('#promo')).to_be_hidden()
+        flag=lab/'beta.test'
+        flag.touch()
+        check(4)
+        expect(page.locator('#beta')).to_be_visible()
+        label('#staked','30')
         shots['04-complete.png'] = capture()
         layout(page)
         page.reload()
+        label('#count', '4/4 discovered')
+        flag.unlink()
+        page.locator('#check').click()
+        expect(page.locator('#beta')).to_be_hidden()
         label('#count', '4/4 discovered')
         return shots
     finally:

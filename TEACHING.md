@@ -1,5 +1,5 @@
 # Teaching AcademyCoin
 
-Share the [student launch page](https://networkmancer.github.io/academycoin-ctf/) and [Student Guide (PDF)](docs/AcademyCoin-Student-Guide.pdf) with your class.
+Share the [Student Guide](docs/AcademyCoin-Student-Guide.pdf) and [download page](https://networkmancer.github.io/academycoin-ctf/) with the class.
 
-**Instructor only · contains spoilers** — The [Instructor Facilitation and Answer Guide (PDF)](guides/AcademyCoin-Instructor-Guide.pdf) includes preparation, two lesson schedules, all four solutions, troubleshooting and debrief prompts.
+The [Instructor Guide](guides/AcademyCoin-Instructor-Guide.pdf) contains the answer key, teaching suggestions and a sample assessment. Keep it off the projector. The [Troubleshooting Guide](docs/AcademyCoin-Troubleshooting.pdf) covers setup and recovery without revealing the findings.

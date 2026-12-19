@@ -1,11 +1,11 @@
 # Casino staff only. No clues here. Leave the Python alone.
-"""Fictional single-player lab. Only four small data files are student work."""
+"""Fictional single-player lab. Discovery and wallet state."""
 import base64
 import hashlib
 import json
 import os
 import re
-import secrets
+import journal
 import tempfile
 from stat import S_ISREG
 
@@ -23,8 +23,8 @@ for segment in [
     FACTORY.extend(dict(W='WIN',L='LOSS',P='PUSH',B='BIG_WIN')[s] for s in segment)
 assert len(FACTORY) == 100
 WALLET, HANDS, TABLE, LOG = 'player.dat', '.hands.json', 'brand.pal', 'support.log'
-BOOK = '.audit-v3'
-DATA = (WALLET,HANDS,TABLE,LOG,BOOK)
+BOOK = '.audit-v4'
+FLAG = 'beta.test'
 
 def read(name):
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -99,14 +99,10 @@ def save(book):
 
 def ledger():
     book = json.loads(read(BOOK))
-    if (type(book) is not dict or 'code' not in book or 'used' not in book
-            or type(book.get('found')) is not list or 'expected' not in book):
+    if type(book) is not dict or type(book.get('found')) is not list or 'expected' not in book:
         raise ValueError('Invalid progress')
     slots = book['found']
-    if (any(type(n) is not int or not 1 <= n <= 4 for n in slots)
-            or len(slots) != len(set(slots)) or type(book['used']) is not bool
-            or not isinstance(book['code'], str)
-            or not re.fullmatch('[0-9a-f]{64}', book['code'])):
+    if any(type(n) is not int or not 1 <= n <= 4 for n in slots) or len(slots) != len(set(slots)):
         raise ValueError('Invalid progress')
     number(book['expected'])
     # Finish an interrupted save before evaluating an external wallet change.
@@ -115,23 +111,26 @@ def ledger():
         save(book)
     return book
 
-def fingerprint(text):
-    return hashlib.sha256(text.strip().upper().encode()).hexdigest()
+def beta_active():
+    try:
+        return S_ISREG(os.lstat(FLAG).st_mode)
+    except FileNotFoundError:
+        return False
+
+def prepare_log():
+    if not os.path.lexists(LOG) or not os.path.getsize(LOG):
+        write(LOG, ''.join(journal.history()))
 
 def reset(full=False):
     found = [] if full else ledger()['found']
-    code = 'LUNAR-' + secrets.token_hex(3).upper()
+    if beta_active():
+        os.unlink(FLAG)
     write(HANDS, json.dumps(FACTORY,indent=2)+'\n')
     write(TABLE, '# AcademyCoin brand palette / accounting copy\n' +
           ''.join(f'{key}={amount}\n' for key,amount in RATES.items()))
-    write(LOG, f"""[BOOT] AcademyCoin support desk online
-[INFO] Head office reached at 127.0.0.1. What a small world.
-[TEST] Staff promo for Founders Club access = {code}
-[TODO] Remove test receipt before shipping.
-[INFO] Airdrop complaints forwarded to the suggestion bin.
-""")
+    prepare_log()
     write(WALLET, encode(dict(credits=10,hand=0,spins=0)))
-    save(dict(found=found,code=fingerprint(code),used=False,expected=10))
+    save(dict(found=found,expected=10))
 
 def note(book, slot):
     if slot not in book['found']:
@@ -157,33 +156,27 @@ def inspect():
         book['expected'] = player['credits']
     if table and table != RATES:
         note(book,3)
+    active = beta_active()
+    if active:
+        note(book,4)
     if json.dumps(book) != before:
         save(book)
-    return book,player,sequence,table,errors
+    return book,player,sequence,table,errors,active
 
 def state(data):
-    book,p,_,_,errors = data
+    book,p,_,_,errors,active = data
     version = hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:24]
     return dict(credits=p and p['credits'], spins=p and p['spins'], found=book['found'],
-                member=book['used'], errors=errors, version=version)
+                beta=active, errors=errors, version=version)
 
-def action(kind, body):
+def spin(body):
     data = inspect()
-    book,p,seq,table,errors = data
+    book,p,seq,table,errors,active = data
     view = state(data)
     def reject(status, message):
         return status,dict(view,error=message)
     if body.get('version') != view['version']:
         return reject(409,'The data changed. Check the updated figures and try again.')
-    if kind == 'promo':
-        if book['used']:
-            return reject(409,'Membership is already active.')
-        if fingerprint(body.get('code','')) != book['code']:
-            return reject(422,'That code was declined. Only use fictional lab codes.')
-        book['used'] = True
-        note(book,4)
-        save(book)
-        return 200,dict(state(data),message='Founders Club unlocked. Enjoy your gold trim and zero voting rights.')
     if errors:
         return reject(422,'Repair the data or use Crypto Bankruptcy. No charge.')
     if p['credits'] < WAGER:

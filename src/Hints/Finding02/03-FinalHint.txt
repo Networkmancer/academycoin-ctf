@@ -1,0 +1,5 @@
+AcademyCoin Support  /  Finding 02  /  Hint 3 of 3
+
+Read the base64 help. Decode into a separate file, keep the same
+fields and think about which value sets your balance. The casino
+expects the original encoding.

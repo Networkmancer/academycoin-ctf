@@ -1,320 +1,241 @@
-# Instructor Facilitation and Answer Guide
+# Instructor guide & answer key
 
-> **Spoilers inside** / Share the [student launch page](https://networkmancer.github.io/academycoin-ctf/) with the class. Rehearse on pages 2–3. Answers are on pages 4–7, debrief on page 8 and troubleshooting on pages 9–12.
+The casino is rigged. Can students rig it back? This beginner Linux capture the flag (CTF) activity uses a fictional crypto rug pull to explore what happens when an application trusts local data.
 
-## What did the casino believe, and why?
+> Estimated time • 30–45 minutes with a prepared Linux environment
 
-Allow **30–45 minutes**. Students work alone or in pairs. They should know how to use a terminal, navigate directories and recognize an IP address. No coding or administrator access is needed.
+Allow extra time for students new to the terminal. Use AcademyCoin as an independent lab, a group investigation or a supplemental challenge. Students can experience the first two spins themselves or watch you demonstrate them.
 
-## Learning objectives
+## What students learn
 
-**Trace a spin.** Identify the browser, Python server and loopback connection. Compare a GET for state with a POST that requests a spin.
+- Identify **four ways the casino trusts local data** and distinguish game data from code.
+- Connect a change on disk to a decision the server made and a result in the browser.
+- Explain why decoding a record doesn’t prove who wrote it.
 
-**Test a prediction.** Inspect local data, change one thing and connect the server’s decision to the browser display.
+## What each student needs
 
-**Explain trust.** Describe why a well-formed value can still come from a player. Ask what a filename or encoding tells us about authorship.
+**Prior experience.** Students should be able to navigate directories in a terminal, list files and save changes in a text editor. No programming experience is required.
 
-## Run the room
+**Linux access.** A regular account on a Kali, Debian or Ubuntu desktop or VM with Bash, Python 3.9 or newer, a browser, a text editor and common utilities. Examples use `nano`, `base64` and `grep`.
 
-| Phase | 30 min | 45 min | What to do |
-| --- | --- | --- | --- |
-| Opening | 0–4 | 0–5 | Pitch the opportunity and pause between spins. |
-| Setup | 4–9 | 5–12 | Inspect, install and start. Check for two terminals. |
-| Explore | 9–19 | 12–29 | One partner predicts and one operates. Switch roles after checking a finding. |
-| Hints | 19–25 | 29–38 | Ask for evidence before offering a numbered clue. |
-| Debrief | 25–30 | 38–45 | Reproduce one finding and compare HTTP requests. Stop the servers together. |
+## Instructor preparation
 
-> **Scope** / Students deliberately share access to the same local files as the game. The four findings demonstrate local trust assumptions. They do not establish remote vulnerabilities.
+**Confirm access.** Make sure students can download and run the installer and that TCP port 7777 is free. All four findings work offline after installation.
 
----
+**Shared machines.** Two copies of the casino can compete for TCP port 7777 in the same network namespace, even under different user accounts. Use separate VMs or isolated network namespaces to avoid the conflict.
 
-# Prepare the student environment
+**Share** the [Student Guide](https://networkmancer.github.io/academycoin-ctf/AcademyCoin-Student-Guide.pdf), [download page](https://networkmancer.github.io/academycoin-ctf/) and [Troubleshooting Guide](https://networkmancer.github.io/academycoin-ctf/AcademyCoin-Troubleshooting.pdf).
 
-Use one Kali, Debian or Ubuntu desktop or VM per student or pair. Provide a regular account, Bash, Python 3.9+, a browser, `base64`, `less` and a text editor. Check port 7777 on page 10 if needed.
+**Set the boundary.** Students may edit only the game data in their own copy. Code, progress records and other systems are off limits.
 
-## Download and inspect
+**If you demonstrate,** use your own copy. Look for 10 ACAD, zero spins and 0/4 findings. The optional ad is a Rickroll that links to Rick Astley’s “Never Gonna Give You Up” on YouTube.
 
-[https://networkmancer.github.io/academycoin-ctf/](https://networkmancer.github.io/academycoin-ctf/)
-
-Save the installer and [Student Guide](https://networkmancer.github.io/academycoin-ctf/AcademyCoin-Student-Guide.pdf) in Downloads on the VM. Run one line at a time.
-
-```bash
-cd ~/Downloads
-python3 --version
-less install_casino.sh
-```
-
-Press **Q** after inspection. Use a trusted copy and stop on a browser warning. No sudo is needed.
-
-```bash
-chmod +x install_casino.sh
-./install_casino.sh
-```
-
-![**The installer stops here.** It prints two more commands. Students still need to run them. The temporary home directory shown here will differ from theirs.](../../screenshots/install.png) <!-- width=275 -->
-
-## Start the local server
-
-```bash
-cd ~/casino
-./start.sh
-```
-
-Keep Terminal 1 open. If needed, open [http://127.0.0.1:7777/](http://127.0.0.1:7777/) in the VM. Look for 10 ACAD, zero spins and 0/4.
+> **Keep the key off the projector** / Page 2 offers an optional opening. Pages 3–6 cover the four findings. Page 7 includes a debrief, optional scoring and a networking extension.
 
 ---
 
-# The two-spin demonstration
+# One way to run the activity
 
-**“I have an exciting business opportunity.”** Ask what the first ten coins will buy. Click Spin once. Give the room a moment before the second click.
+If you opt for a live demonstration, give the audience a moment to believe the pitch before the house explains its business model. Adjust the pace to suit your group.
 
-![**Spin 1** • “Ten coins in, ten thousand out. Who’s in?”](../../screenshots/jackpot.png) ![**Spin 2** • Market Correction returns the wallet to 10 ACAD.](../../screenshots/correction.png)
+## Make the pitch
 
-![**Both requests succeeded.** Point out the two GET requests and two POST requests. Why did both spins return HTTP 200 when only one made the player happy?](../../screenshots/spin-log.png) <!-- width=334 -->
+“I have an investment opportunity. The founders audited the business themselves.” Show the download page and run the installer on a fresh machine. Point out the browser and the terminal to leave open.
 
-> **Open a second terminal** / **Keep Terminal 1 open. Closing it or pressing Ctrl+C there stops the casino.** Leave the server running and use Terminal 2 for the commands below.
+## Let the reels make the case
 
-Show only `cd ~/casino` and `ls`. Ask what the casino remembers between visits. Invite a prediction before each edit. **Check findings** is free. Reading hints earns no checkmarks.
+Click **Spin**. Pause at the jackpot. Ask what someone would tell a friend about the casino at this point. Click **Spin** again.
 
-**After rehearsal**, run `./reset.sh --all` from `~/casino` in Terminal 2. Confirm with **y**. The server moves to Terminal 2. Refresh and check for zero spins and 0/4.
+<!-- pair 255 -->
+
+![**First spin** • Ten coins become 10,000.](../../screenshots/jackpot.png)
+
+<!-- next -->
+
+![**Second spin** • Market Correction leaves 10.](../../screenshots/correction.png)
+
+<!-- end -->
+
+## Invite an audit
+
+Open Terminal 2 and show `cd ~/casino` and `ls`. Ask what the casino needs to remember between visits. You might set aside 20–30 minutes to investigate. Students can tackle the findings in any order and check them for free.
+
+**Hints.** Each folder under `~/casino/Hints/` holds three clues. Students can use hints as needed. If someone is still stuck after ten minutes or so, suggest Hint 1. Try “What have you already ruled out?”
+
+## Bring the class back
+
+Ask for one example that connects a file to a change on screen. Students can explain a finding even if they haven’t reached 4/4.
+
+**Demo notes.** The answer key shows one run with a regular reset after finding 02. To start over on your demo copy, run `./reset.sh --all` in `~/casino`. Confirming replaces edits and clears all findings. Keep this new server terminal open and refresh the browser.
 
 ---
 
-# 01   Scripted spins
+# Scripted spins
 
-Does `ls` show every file? The server reads a repeating list from the hidden file `.hands.json`.
+Finding 01  /  Hidden files and repeating sequences
 
-After the two opening spins, use a second terminal. The last command replaces the entire list.
+## Ask before showing
+
+“Could the reels follow a script? Does `ls` show every file?”
+
+## Reproduce the finding
+
+After the two opening spins, run these commands in Terminal 2. Look for the opening results at the top of the hidden list. The final line replaces the entire sequence.
 
 ```bash
 cd ~/casino
 ls -a
-head -n 5 .hands.json
+head -5 .hands.json
 printf '%s\n' '["BIG_JACKPOT"]' > .hands.json
 ```
 
-![**One result repeats.** In nano, replace the entire file with the array shown. Save with Ctrl+O, Enter and exit with Ctrl+X.](../../screenshots/sequence.png) <!-- width=288 -->
+Click **Check findings**, then spin twice. The single outcome now repeats every time.
 
-## Check, then spin twice
+![**Evidence** • 01 is checked. From 10 ACAD, two payouts of 100,000 minus two wagers of 10 leave 199,990 ACAD.](../../screenshots/scripted-spins.png) <!-- width=448 -->
 
-Click **Check findings** to earn 01 immediately. Use 1–1,000 valid outcomes. The list must differ from the original after normalization. Case or spacing alone won’t count.
+## Why it works
 
-![**1/4** • From 10, the wallet reaches 100,000 then 199,990. Each spin costs 10 and adds 100,000.](../../screenshots/scripted-spins.png)
+The server loops through 1–1,000 allowed outcomes. It compares the normalized list with the factory sequence.
 
-Continue to 02, or confirm `./reset.sh --all` in `~/casino` for a fresh demo.
-
----
-
-# 02   Editable wallet
-
-Base64 changes how data looks. It gives no evidence of who changed it.
-
-**Decode to a separate file.** Writing to the input would empty it before decoding.
-
-```bash
-cd ~/casino
-base64 -d player.dat > wallet-edit.txt
-nano wallet-edit.txt
-```
-
-Change only `credits` to a different whole number such as `54321`. Save, exit and re-encode.
-
-```bash
-base64 wallet-edit.txt > player.dat
-```
-
-![**Preserve the counters.** Here the hand is 0 and the spin count is 4. Keep your own values.](../../screenshots/wallet-edit.png) <!-- width=304 -->
-
-**Check findings** rewards a valid change to the expected balance. Normal payouts and re-encoding the same amount do not count.
-
-![**2/4** • The balance is 54,321. Checking left the reels and the four-spin count unchanged.](../../screenshots/wallet-result.png)
-
-For 03, confirm `./reset.sh` to keep both slots. Use `./reset.sh --all` for a clean tracker.
+**Watch for** edits that change only case or spacing. They can leave the sequence unchanged. An invalid result produces a notice.
 
 ---
 
-# 03   Payout table
+# Editable wallet
 
-**Ask first.** What decides the value of a WIN? The server reads prices from a supposed brand palette.
+Finding 02  /  Encoding and data integrity
 
-After a regular reset, play only the two opening spins. Use the free terminal before spin 3.
+## Ask before showing
+
+“What survives when the tab closes? How could you tell if the casino trusts a saved value?”
+
+## Reproduce the finding
+
+Decode to a **separate** file. Redirecting into the input file would empty it. Keep the game idle during the edit.
 
 ```bash
 cd ~/casino
-cat brand.pal
+base64 -d player.dat > wallet.txt
+nano wallet.txt
+```
+
+Change only `credits` to `54321`. Keep `hand` and `spins` intact. Save with Ctrl+O, press Enter and exit with Ctrl+X. Run the line below, then click **Check findings**.
+
+```bash
+base64 wallet.txt > player.dat
+```
+
+![**Evidence** • 02 is checked. The balance is 54,321 and the spin count remains four.](../../screenshots/wallet-result.png) <!-- width=430 -->
+
+## Why it works
+
+Base64 is reversible. The server compares the decoded credits with the balance it expected after ordinary play. A valid increase or decrease counts. Re-encoding the same balance does not.
+
+**Before 03**, run `./reset.sh` in `~/casino` and confirm. This restores the opening sequence and keeps discoveries. Keep this terminal open as the new server and switch to the other one.
+
+---
+
+# Payout table
+
+Finding 03  /  Configuration files and misleading extensions
+
+## Ask before showing
+
+“Who decides what a WIN is worth? What would you miss if you opened only files ending in .txt?”
+
+## Reproduce the finding
+
+After a regular reset, refresh and play the two opening spins. In the free terminal, change `WIN=20` to `WIN=500` and save. Leave `BIG_WIN` alone.
+
+<!-- pair 276 -->
+
+```bash
+cd ~/casino
 nano brand.pal
+cat brand.pal
 ```
 
-![**Change just one line.** Replace `WIN=20` with `WIN=420`. Leave `BIG_WIN` alone. Save, exit and use `cat brand.pal` to verify. Each of the seven original keys must appear once. Use integers from 0 through 1,000,000,000.](../../screenshots/rates.png) <!-- width=235 -->
+Click **Check findings** before spinning. The next factory result is WIN.
 
-## Check before playing
+<!-- next -->
 
-Click **Check findings**. A valid price change earns 03 even for a rare result. Comments alone earn nothing. The balance stays at 10 until you spin.
+![The seven payout values after editing WIN](../../screenshots/rates.png)
 
-![**3/4** • Spin 3 pays 420 gross. Subtract the 10 ACAD wager for a net gain of 410. The wallet goes from 10 to 420.](../../screenshots/payout.png)
+<!-- end -->
 
-A custom sequence can change the next result. Market Correction always sets 10. Confirm `./reset.sh --all` for a fresh demo.
+![**Evidence** • The third spin pays 500 ACAD. Subtract 10 for a net gain of 490.](../../screenshots/payout.png) <!-- width=427 -->
+
+## Why it works
+
+The server reads amounts from a file labeled as a color palette. Each of the seven original labels must occur once. Amounts must be whole numbers from 0 to 1,000,000,000.
+
+**Watch for** a custom sequence left over from 01. Other outcomes pay their own rates. Market Correction always restores 10.
 
 ---
 
-# 04   Staff access
+# Internal beta
 
-**Ask first.** If you lost a Founders Club invitation, which department might have kept a copy? The local support desk printed a test receipt for a cosmetic membership.
+Finding 04  /  Log analysis and file creation
+
+## Ask before showing
+
+“What changed between a test session with the extra panel and one without it?”
+
+## Reproduce the finding
+
+Read the developer note in the historical log. The `-i` option ignores case.
 
 ```bash
 cd ~/casino
-cat support.log
+grep -i beta support.log
+touch beta.test
 ```
 
-![**Use this machine’s receipt.** Look at the staff promo test line. The example was valid only in the temporary game shown here. Every reset issues a fresh invitation.](../../screenshots/receipt.png) <!-- width=369 -->
+![The matching messages without their timestamp and source columns](../../screenshots/history.png) <!-- width=440 -->
 
-Find the **[TEST]** line. Select the complete `LUNAR-` code, including the six characters after the hyphen. Copy just that value into **Founders Club** and click **Redeem**.
+<!-- pair 272 -->
 
-## Compare the form before and after
+![The internal statistics panel shows 30 wagered and a wallet difference of 490.](../../screenshots/beta.png)
 
-![**Before** • Enter the invitation from the current lab. Reading the log alone earns nothing.](../../screenshots/redeem.png) ![**After** • The form disappears. The staff label and gold trim confirm membership.](../../screenshots/member.png)
+<!-- next -->
 
-**Recognition.** The first accepted redemption earns 04. The wallet stays at 420 and the next spin is unaffected. Repeating the same discovery adds nothing.
+**Evidence** • Click **Check findings**. Slot 04 is checked and the Internal Build panel appears. Three spins since reset account for the 30 ACAD wagered.
 
-**Discuss.** The game treats possession of this invitation as evidence of membership. Why does a support record available to every player matter? The external ad is unrelated.
+<!-- end -->
 
-> **Repeat the demonstration** / Confirm `./reset.sh` to clear membership and renew the invitation while keeping the tracker. Use `./reset.sh --all` to show 04 appearing again. Read the new receipt before redeeming.
+## Why it works
 
----
+The server checks for a regular file named `beta.test` in `~/casino`. An empty file works. Removing it and checking again hides the panel and keeps the discovery.
 
-# What does 4/4 tell us?
-
-![**All four findings confirmed** • This run ends with three spins on the current wallet. A regular reset preserved the first two discoveries. Any balance can reach 4/4.](../../screenshots/complete.png)
-
-**1. Trace a change.** Which file or receipt did you use? What did you predict? Ask for the matching browser result and one line from the server terminal.
-
-**2. Explain HTTP 200.** Why did both opening spins succeed? What would the same numeric address mean on the computer sitting next to you?
-
-**3. Transfer the idea.** If a separate operator kept the authoritative data on another computer, which changes to your own files would still matter? What does the file format tell you about permission?
-
-> **Exit ticket** / Ask for one concrete input, one correct connection between browser and server, and a reason the server accepted the data. The tracker is local feedback. It cannot establish authorship or understanding.
+**Watch for** a file inside Hints or named `beta.test.txt`. Run `pwd`, then `ls -l beta.test`. Reading the log earns no credit.
 
 ---
 
-# Troubleshoot the desk
+# What did the casino trust?
 
-| Symptom | What to check |
+Use the tracker for feedback. To assess understanding, ask for one explanation that connects an action on disk, a server decision and a visible result.
+
+## Choose a debrief question
+
+- Which change looked least important but had the largest effect? What did the server check before accepting it?
+- How is reading an encoded record different from proving who wrote it?
+- Which decision would you move out of a player’s control in a shared game?
+
+## Optional completion score
+
+| Evidence | Points |
 | --- | --- |
-| Missing download | Run `pwd` and `ls -l ~/Downloads`. Look for duplicate suffixes, .txt or saved HTML. Get the original installer again. |
-| Permission denied | From the download folder run `chmod +x install_casino.sh` after inspection. Use the account that owns the files. If the location blocks execution, use an approved local folder or a prepared VM. |
-| Wrong Python version | Run `python3 --version`. Switch to a prepared desktop with Python 3.9+ if absent or older. The installer does not install packages. |
-| Cannot find start.sh | Check `pwd`, then `cd ~/casino` and `ls`. If program files are missing, follow the repair steps on page 12. |
-| Browser stays closed or connection fails | Keep the server running. Open [http://127.0.0.1:7777/](http://127.0.0.1:7777/) in the guest desktop. Use numeric IPv4 and HTTP. The host computer’s loopback is a different machine. Look for GET in the serving terminal. |
-| Already active or TCP 7777 busy | Use the port check on page 10. Reinstalling won’t free a busy port. |
+| Starts the local casino and identifies the server terminal | 1 |
+| Demonstrates findings 01, 02, 03 and 04 | 2 each |
+| Explains why one change affected the game | 1 |
+| Total | 10 |
 
-## When the numbers look wrong
+## Optional networking extension
 
-![**An invalid sequence** • Restore valid data and check again. A notice can appear on a successful state request.](../../screenshots/data-notice.png)
+Why does the game still work offline? What does `127.0.0.1` refer to when the browser runs inside a VM?
 
-**No checkmark.** Save in the right folder, click Check findings and read Details. A changed rate registers immediately. A payout needs a spin.
+![Server log showing the browser reading the game and placing two wagers](../../screenshots/spin-log.png) <!-- width=460 -->
 
-**HTTP 402.** Under 10 ACAD, checks still work. Check the wager, payouts and sequence. Restoring an old scratch file can roll back counters.
+**GET /api/state** reads the game. **POST /api/spin** places a wager. Both spins returned **HTTP 200**. What succeeded? The server processed each wager. The status says nothing about who won.
 
-**HTTP 409.** A stale tab or a change since the last request can require a refresh. Review the new figures before trying again. An already active membership cannot be redeemed twice.
-
-**HTTP 422 or a data notice.** Fix quotes, brackets, spelling or amounts. Check the current invite. Wrapped Base64 is valid. The wallet needs exactly three distinct fields, each an integer from 0 through 9,007,199,254,740,991. Reduce values if the next spin would overflow.
-
-**HTTP 500.** Check files and permissions. Damaged progress may require a full reset. Explain the loss of findings first.
-
----
-
-# Is port 7777 already in use?
-
-**Casino already active** means this copy is running. Look for the original server terminal. Open [http://127.0.0.1:7777/](http://127.0.0.1:7777/) in the same VM and watch for a fresh GET request.
-
-**Cannot listen on TCP 7777** means the game couldn’t open its port. Another program may be using it. Reinstalling won’t free a busy port.
-
-## 1   Check for a listener
-
-In a free terminal on the same machine, run the first command. If `lsof` is missing or shows nothing, try the second. Look for a row marked **LISTEN** on port 7777.
-
-```bash
-lsof -nP -iTCP:7777 -sTCP:LISTEN
-ss -ltnp 'sport = :7777'
-```
-
-## 2   Identify the program
-
-Find the process number under **PID** or after `pid=`. A name like `python3` alone isn’t enough. Replace **132** in both commands with your PID.
-
-```bash
-ps -p 132 -o args=
-readlink /proc/132/cwd
-```
-
-![**Example from the lab** • Look for `desk.py` and your own casino folder. Your PID and home directory will differ.](../../screenshots/port-check.png) <!-- width=358 -->
-
-## 3   Choose what to do
-
-| What you found | Next step |
-| --- | --- |
-| Your casino | Reuse the browser tab. If necessary, run `./reboot.sh` from `~/casino` to restart your own copy. Leave its new terminal open. |
-| No listener | If the check ran successfully, try `cd ~/casino` and then `./start.sh` once. If it still fails, try a spare VM. |
-| Another program or unclear result | Leave it running. If the PID is hidden, the check failed or you’re unsure, switch to a spare VM. Stop only a known service you own. |
-
----
-
-# Recovery and reset
-
-From `~/casino` run **one** command. Press **Ctrl+C** in the server terminal to stop. Closing the browser tab leaves Python running. For a running game, use the other terminal for commands.
-
-| Command | What survives |
-| --- | --- |
-| `./start.sh` | Resume a stopped copy. Game state and discoveries persist. |
-| `./reboot.sh` | Restart the local server. All game data and discoveries remain. |
-| `./reset.sh` | Confirm factory data, new invitation and no membership. Checkmarks remain. All game edits are replaced. |
-| `./reset.sh --all` | Confirm a fresh demonstration. Clears discoveries too. Expect 10 ACAD, zero spins and 0/4. |
-| `./uninstall.sh` | The first prompt defaults to keeping saves for reinstall. Choose n to include data in removal. Review the list and confirm. Unrelated notes and the download remain. |
-
-## Check the confirmation prompt
-
-![**Keep progress** • This restores the game and keeps the checkmarks.](../../screenshots/reset.png) <!-- width=351 -->
-
-![**Start fresh** • This also erases all discoveries. Press Enter at either prompt to cancel.](../../screenshots/reset-all.png) <!-- width=351 -->
-
-> **The server changes terminals** / After a reboot or confirmed reset, keep the terminal that ran the command open. Use the other terminal for file edits.
-
-**Fresh start checklist.** Refresh the page. Check for 10 ACAD, zero spins and 0/4. Keep old notes and scratch files off the projector.
-
----
-
-# Repair a damaged installation
-
-**Try a repair first.** Stop the game and rerun the inspected installer from page 2. It replaces program files while keeping recognized V3 data. If the data itself is broken, use page 11 instead.
-
-## Uninstall and reinstall
-
-First stop the game with **Ctrl+C** in the server terminal. Make sure you still have the trusted installer in Downloads. Run these commands one at a time.
-
-```bash
-cd ~/casino
-./uninstall.sh
-```
-
-Choose **Y** to keep saves and discoveries. Choose **n** only for a fresh game that erases them. Review the list of files and confirm with **y**.
-
-```bash
-cd ~/Downloads
-less install_casino.sh
-chmod +x install_casino.sh
-./install_casino.sh
-cd ~/casino
-./start.sh
-```
-
-Press **Q** after inspecting the script. Continue only if you trust it. Leave the new server terminal open and refresh [the casino](http://127.0.0.1:7777/).
-
-## If the installer refuses an older folder
-
-Stop the old copy. Inspect `ls -la ~/casino`. If this is an ordinary directory you own and the backup name is unused, move it aside. Leave unexpected links or ownership issues to the VM administrator.
-
-```bash
-mv -T -n ~/casino ~/casino-backup
-```
-
-Confirm the backup exists and `~/casino` is absent before a fresh install. Never discard a student’s work to fix a port conflict.
+> **Watch the requests live** / Run `tail -f ~/casino/support.log` in a free terminal. Compare a click on **Check findings** with a spin. Which request spends coins? Press Ctrl+C in the terminal running tail to stop watching.

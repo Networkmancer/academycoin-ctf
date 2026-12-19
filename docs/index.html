@@ -409,19 +409,19 @@
     <section class="card section" id="instructions">
       <div class="eyebrow">Three-step deployment</div>
       <h2>Install AcademyCoin Before the Market Notices</h2>
-      <p>Use a Kali, Debian or Ubuntu desktop with Bash, Python 3.9+ and a browser. Save the installer in <strong>Downloads</strong> on that machine. The script writes the lab to <code>~/casino</code> under your account. No sudo.</p>
+      <p>Use a Kali, Debian or Ubuntu desktop with Bash, Python 3.9+ and a browser. The script writes the lab to <code>~/casino</code> under your account. No sudo.</p>
       <div class="steps">
         <div class="step">
           <div class="num">1</div>
-          <h3>Inspect the installer</h3>
-          <pre class="terminal">cd ~/Downloads
-less install_casino.sh</pre>
-          <p>Run each line separately. Read the script and press Q to exit. Only continue if you trust the source.</p>
+          <h3>Claim your copy</h3>
+          <p>Click <strong>DOWNLOAD NOW!!!</strong> and save <code>install_casino.sh</code> in Downloads. Open Terminal 1.</p>
+          <p>Already installed? Choosing <strong>Yes</strong> to overwrite deletes everything in <code>~/casino</code>. To resume a stopped game, use the restart instructions.</p>
         </div>
         <div class="step">
           <div class="num">2</div>
           <h3>Install and start</h3>
-          <pre class="terminal">chmod +x install_casino.sh
+          <pre class="terminal">cd ~/Downloads
+chmod +x install_casino.sh
 ./install_casino.sh</pre>
           <p>The installer starts the casino. Leave this terminal open. If the browser stays closed, visit <code>http://127.0.0.1:7777/</code> on the same machine.</p>
           <details><summary>Server stopped? Restart manually</summary><pre class="terminal">cd ~/casino
@@ -431,7 +431,7 @@ less install_casino.sh</pre>
           <div class="num">3</div>
           <h3>Open a second terminal</h3>
           <p class="keep-open"><strong>Keep Terminal 1 open.</strong> Closing it stops the casino.</p>
-          <p>Spin twice, pausing between clicks. In Terminal 2, run these commands.</p>
+          <p>Try your luck. Then audit our work in Terminal 2.</p>
           <pre class="terminal">cd ~/casino
 ls</pre>
           <p>Edit only your lab’s game data. Save, then click <strong>Check findings</strong> for free. Aim for 4/4.</p>

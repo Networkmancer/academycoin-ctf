@@ -1,0 +1,4 @@
+AcademyCoin Support  /  Finding 01  /  Hint 2 of 3
+
+Some filenames are left out of a normal directory listing. Which
+command option shows them all?

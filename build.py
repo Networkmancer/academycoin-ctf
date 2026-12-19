@@ -4,14 +4,18 @@ from pathlib import Path
 
 base = Path(__file__).resolve().parent
 src, web = base/'src',base/'docs'
-files = {n:(src/n).read_text(encoding='utf8') for n in ('game.py','desk.py','index.html','readme.txt')}
+files = {n:(src/n).read_text(encoding='utf8') for n in ('game.py','desk.py','journal.py','index.html','readme.txt')}
 for cmd in ('start','reboot','reset','uninstall'):
     files[cmd+'.sh'] = f'''#!/usr/bin/env bash
 set -eu
 cd -- "$(dirname -- "$0")"
 exec python3 -I -B .infrastructure/desk.py {cmd} "$@"
 '''
-for name in ('game.py','desk.py'):
+for path in sorted((src/'Hints').glob('Finding*/*.txt')):
+    files[path.relative_to(src).as_posix()] = path.read_text(encoding='utf8')
+if sum(name.startswith('Hints/') for name in files)!=12:
+    raise ValueError('Expected three clues per finding')
+for name in ('game.py','desk.py','journal.py'):
     files['.infrastructure/'+name] = files.pop(name)
 files['.infrastructure/_NO_CLUES_HERE.txt'] = (
     "THERE ARE NO CLUES IN HERE.\n"
