@@ -169,10 +169,10 @@ def serve():
     try:
         server = LocalServer((HOST,PORT),Desk)
     except OSError:
-        abort('Cannot listen on TCP 7777. Check other terminals. No browser opened.')
+        abort('Cannot listen on TCP 7777. No browser opened.\nCheck for a running game or another program. See the port check in the Student Guide.')
     with server:
         print('AcademyCoin  /  Python server on',URL+'/',flush=True)
-        print('Leave this terminal open. Press Ctrl+C to close the desk.\nSupport receipts enabled.')
+        print('KEEP THIS TERMINAL OPEN. Closing it stops the casino.\nOpen a SECOND terminal for commands. Ctrl+C here stops play.')
         browse()
         server.timeout = .2
         try:

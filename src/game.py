@@ -101,6 +101,12 @@ def ledger():
     if (type(book) is not dict or 'code' not in book or 'used' not in book
             or type(book.get('found')) is not list or 'expected' not in book):
         raise ValueError('Invalid progress')
+    slots = book['found']
+    if (any(type(n) is not int or not 1 <= n <= 4 for n in slots)
+            or len(slots) != len(set(slots)) or type(book['used']) is not bool
+            or not isinstance(book['code'], str)
+            or not re.fullmatch('[0-9a-f]{64}', book['code'])):
+        raise ValueError('Invalid progress')
     number(book['expected'])
     # Finish an interrupted save before evaluating an external wallet change.
     if 'pending' in book:
@@ -121,7 +127,7 @@ def reset(full=False):
 [INFO] Head office reached at 127.0.0.1. What a small world.
 [TEST] Staff promo for Founders Club access = {code}
 [TODO] Remove test receipt before shipping.
-[INFO] Airdrop complaints forwarded to the music department.
+[INFO] Airdrop complaints forwarded to the suggestion bin.
 """)
     write(WALLET, encode(dict(credits=10,hand=0,spins=0)))
     save(dict(found=found,code=fingerprint(code),used=False,expected=10))

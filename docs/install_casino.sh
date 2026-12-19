@@ -130,6 +130,12 @@ def ledger():
     if (type(book) is not dict or 'code' not in book or 'used' not in book
             or type(book.get('found')) is not list or 'expected' not in book):
         raise ValueError('Invalid progress')
+    slots = book['found']
+    if (any(type(n) is not int or not 1 <= n <= 4 for n in slots)
+            or len(slots) != len(set(slots)) or type(book['used']) is not bool
+            or not isinstance(book['code'], str)
+            or not re.fullmatch('[0-9a-f]{64}', book['code'])):
+        raise ValueError('Invalid progress')
     number(book['expected'])
     # Finish an interrupted save before evaluating an external wallet change.
     if 'pending' in book:
@@ -150,7 +156,7 @@ def reset(full=False):
 [INFO] Head office reached at 127.0.0.1. What a small world.
 [TEST] Staff promo for Founders Club access = {code}
 [TODO] Remove test receipt before shipping.
-[INFO] Airdrop complaints forwarded to the music department.
+[INFO] Airdrop complaints forwarded to the suggestion bin.
 """)
     write(WALLET, encode(dict(credits=10,hand=0,spins=0)))
     save(dict(found=found,code=fingerprint(code),used=False,expected=10))
@@ -396,10 +402,10 @@ def serve():
     try:
         server = LocalServer((HOST,PORT),Desk)
     except OSError:
-        abort('Cannot listen on TCP 7777. Check other terminals. No browser opened.')
+        abort('Cannot listen on TCP 7777. No browser opened.\nCheck for a running game or another program. See the port check in the Student Guide.')
     with server:
         print('AcademyCoin  /  Python server on',URL+'/',flush=True)
-        print('Leave this terminal open. Press Ctrl+C to close the desk.\nSupport receipts enabled.')
+        print('KEEP THIS TERMINAL OPEN. Closing it stops the casino.\nOpen a SECOND terminal for commands. Ctrl+C here stops play.')
         browse()
         server.timeout = .2
         try:
@@ -557,6 +563,8 @@ a{color:#9fcbff}
 @media(prefers-reduced-motion:no-preference){.moving .reel>*{animation:roll .17s linear 2}.moving .reel:nth-child(2)>*{animation-duration:.2s}.moving .reel:last-child>*{animation-duration:.23s}@keyframes roll{0%{translate:0 -130%}100%{translate:0 130%}}}
 @media(max-width:810px){.grid{grid-template-columns:1fr}.intro p{display:none}.reel{height:115px}.intro{padding:15px 0}.group{gap:9px}.brand{font-size:16px}.badge{font-size:11px}.ad{flex-wrap:wrap}.ad b{display:block}.machine{padding:20px 16px}.ad span:last-child{font-size:12px}main{padding:0 14px 14px}}
 @media(max-width:520px){header{flex-wrap:wrap;gap:5px;padding:8px 0}.brand img{width:32px}.brand{font-size:15px;gap:5px}.brand b{display:none}.group{gap:6px}header button{padding:6px}.reels{padding:7px;gap:5px}.reel{height:93px}.reel img,.reel .moon{width:58px}.reel .seven{font-size:67px}.amount{font-size:21px}.net{font-size:11px}.wallet{flex-wrap:wrap}}
+.section-title{flex-wrap:wrap;gap:5px}.slot small{white-space:nowrap}
+@media(max-width:420px){.slot{flex-wrap:wrap}.box{padding:14px}.machine{min-width:0}.row.intro h1{font-size:clamp(23px,7.3vw,30px)}}
 </style>
 </head>
 <body>
@@ -583,8 +591,8 @@ a{color:#9fcbff}
 <p id="response" role="status">Lost your invite? Support keeps receipts.</p></section>
 </aside>
 </div>
-<a class="ad" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer"><span><b>FREE 1,000 ACAD AIRDROP</b> &nbsp; Sponsored by DefinitelyNotAScam.</span><span>CLAIM • YouTube ↗</span></a>
-<footer>Fictional classroom lab. ACAD has no cash value. The ad is a joke. All four discoveries work offline.</footer>
+<a class="ad" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer"><span><b>FREE 1,000 ACAD AIRDROP</b> &nbsp; Sponsored by DefinitelyNotAScam.</span><span>CLAIM • External site ↗</span></a>
+<footer>Fictional educational activity. No real cryptocurrency, gambling or financial transactions.</footer>
 </main>
 <dialog id="details" aria-labelledby="topic"><div class="row"><h2 id="topic"></h2><button class="close" id="close">Close</button></div><div id="body"></div></dialog>
 <script>
@@ -618,10 +626,11 @@ function openPanel(title){
 $('close').onclick=()=>$('details').close();
 $('guide').onclick=()=>{
  openPanel('Field guide');
- append('p','Find four ways the casino trusts local data. Use a second terminal in ~/casino. Inspect and edit lab data only. Leave the program, progress records and other systems alone.');
+ append('p','Open a second terminal. Keep Terminal 1 open. Closing the server terminal stops the casino.').className='notice';
+ append('p','Find four ways the casino trusts local data. Inspect your own copy and edit game data only. Leave the program, progress records and other systems alone.');
  append('p','Watch the server terminal as you load the page and spin. Check findings reads your edits for free. Select any numbered slot for optional hints. Each finding counts once, whatever the balance.');
- append('p','Use a second terminal for these commands, one at a time. Reboot keeps everything. Crypto Bankruptcy restores factory data and keeps discoveries. The final command clears both after confirmation.');
- append('pre','cd ~/casino\n./reboot.sh\n./reset.sh\n./reset.sh --all');
+ append('p','In a second terminal, run cd ~/casino and choose just one command below. Reboot keeps everything. Crypto Bankruptcy restores factory data and keeps discoveries. The final command clears both after confirmation.');
+ append('pre','./reboot.sh\n./reset.sh\n./reset.sh --all');
  append('p','Ctrl+C in the serving terminal stops the game. See readme.txt for help and removal.');
 };
 function showFinding(i,done){
@@ -744,7 +753,8 @@ QUICK START
     cd ~/casino
     ./start.sh
 
-Leave that terminal open. Firefox is the client. If it does not open,
+KEEP THIS TERMINAL OPEN. Closing it stops the casino.
+Open a SECOND terminal for commands. If the browser stays closed,
 visit http://127.0.0.1:7777/ on the same computer. Python serves the
 page and handles spins. Nothing else needs to be installed on the VM
 if you have Bash, Python 3.9 or newer and a browser.
@@ -765,8 +775,8 @@ Save an edit and click Check findings. It is free. A checkmark means
 the server recognized your discovery. Click it for an explanation.
 One kind of change counts once. Each numbered slot offers hints and a
 separate, confirmed walkthrough. Looking costs nothing and earns nothing.
-After 4/4 you can keep experimenting. The joke ad is optional and opens
-an external music video. All four discoveries work offline.
+After 4/4 you can keep experimenting. All four discoveries work offline.
+The advertisement opens an optional external site.
 
 FREQUENTLY AVOIDED QUESTIONS
 ----------------------------
@@ -795,7 +805,11 @@ Run one of these in a second terminal after cd ~/casino.
 Read the prompts. Both resets restart the server. If you edited a file
 and see an error, correct it and click Check findings before resetting.
 Under 10 ACAD? Use ./reset.sh. If the server stopped, run ./start.sh.
-If the port is busy, look for a running copy in another terminal.
+If the port is busy, see the port check in the Student Guide.
+'Casino already active' means you should look for your running copy.
+Use lsof -nP -iTCP:7777 -sTCP:LISTEN to check the local listener.
+If you cannot identify it, ask your instructor. Leave it running.
+Reinstalling cannot resolve a port conflict.
 
 Press Ctrl+C in the serving terminal to stop. Closing Firefox alone
 leaves the local server running. No automatic startup on login.

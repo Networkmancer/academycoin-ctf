@@ -11,7 +11,8 @@ QUICK START
     cd ~/casino
     ./start.sh
 
-Leave that terminal open. Firefox is the client. If it does not open,
+KEEP THIS TERMINAL OPEN. Closing it stops the casino.
+Open a SECOND terminal for commands. If the browser stays closed,
 visit http://127.0.0.1:7777/ on the same computer. Python serves the
 page and handles spins. Nothing else needs to be installed on the VM
 if you have Bash, Python 3.9 or newer and a browser.
@@ -32,8 +33,8 @@ Save an edit and click Check findings. It is free. A checkmark means
 the server recognized your discovery. Click it for an explanation.
 One kind of change counts once. Each numbered slot offers hints and a
 separate, confirmed walkthrough. Looking costs nothing and earns nothing.
-After 4/4 you can keep experimenting. The joke ad is optional and opens
-an external music video. All four discoveries work offline.
+After 4/4 you can keep experimenting. All four discoveries work offline.
+The advertisement opens an optional external site.
 
 FREQUENTLY AVOIDED QUESTIONS
 ----------------------------
@@ -62,7 +63,11 @@ Run one of these in a second terminal after cd ~/casino.
 Read the prompts. Both resets restart the server. If you edited a file
 and see an error, correct it and click Check findings before resetting.
 Under 10 ACAD? Use ./reset.sh. If the server stopped, run ./start.sh.
-If the port is busy, look for a running copy in another terminal.
+If the port is busy, see the port check in the Student Guide.
+'Casino already active' means you should look for your running copy.
+Use lsof -nP -iTCP:7777 -sTCP:LISTEN to check the local listener.
+If you cannot identify it, ask your instructor. Leave it running.
+Reinstalling cannot resolve a port conflict.
 
 Press Ctrl+C in the serving terminal to stop. Closing Firefox alone
 leaves the local server running. No automatic startup on login.

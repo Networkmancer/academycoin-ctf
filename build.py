@@ -16,7 +16,7 @@ for name, data in files.items():
     if "'''" in data or '\nACADEMYCOIN_INSTALL\n' in data or not data.endswith('\n'):
         raise ValueError('Check installer delimiter or final newline in '+name)
     pieces.append(f"{name!r}: r'''{data}''',")
-source = (src/'installer.in').read_text().replace('# GENERATED FILES','\n'.join(pieces))
+source = (src/'installer.in').read_text(encoding='utf8').replace('# GENERATED FILES','\n'.join(pieces))
 file = web/'install_casino.sh'
 file.write_bytes(source.encode())
 digest = hashlib.sha256(file.read_bytes()).hexdigest()
