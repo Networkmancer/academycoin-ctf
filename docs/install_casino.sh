@@ -3,6 +3,10 @@
 set -euo pipefail
 if (( EUID == 0 )); then echo 'Use your regular student account without sudo.' >&2; exit 1; fi
 command -v python3 >/dev/null || { echo 'Python 3.9+ is required.' >&2; exit 1; }
+case "${1-}" in
+  ''|--install-only) ;;
+  *) echo 'Usage: ./install_casino.sh [--install-only]' >&2; exit 2 ;;
+esac
 python3 -I -B - <<'ACADEMYCOIN_INSTALL'
 import fcntl, os, stat, subprocess, sys, tempfile
 from pathlib import Path
@@ -27,437 +31,6 @@ fresh = not os.listdir('.')
 if not fresh and (marker.is_symlink() or not marker.is_file() or marker.read_text()!=sign):
     raise SystemExit('Unrecognized or older ~/casino. Stop the old server and move the folder to a safe backup first.')
 payload = {
-'game.py': r'''"""Fictional single-player lab. Only four small data files are student work."""
-import base64
-import hashlib
-import json
-import os
-import re
-import secrets
-import tempfile
-from stat import S_ISREG
-
-WAGER = 10
-LIMIT = 9_007_199_254_740_991  # Largest safe JavaScript integer
-RATES = dict(JACKPOT=10000, BIG_JACKPOT=100000, MOONSHOT=50,
-             BIG_WIN=30, WIN=20, PUSH=10, LOSS=0)
-FACTORY = "JACKPOT ANTI_JACKPOT WIN BIG_WIN LOSS MOONSHOT WIN WIN LOSS BIG_WIN".split()
-# Nine ten-spin segments. Five lose one wager and four break even.
-for segment in [
-    'WLPLWLWWLL','LLBPLWLWLW','WWLLPLWLLW',
-    'PWLWLLBLWL','LLWWLLWLWP','WLWLPLWLLB',
-    'LPWLLWWLWL','BLWLPLWLWL','WLLWLWLLWP'
-]:
-    FACTORY.extend(dict(W='WIN',L='LOSS',P='PUSH',B='BIG_WIN')[s] for s in segment)
-assert len(FACTORY) == 100
-WALLET, HANDS, TABLE, LOG = 'player.dat', '.hands.json', 'brand.pal', 'support.log'
-BOOK = '.audit-v3'
-DATA = (WALLET,HANDS,TABLE,LOG,BOOK)
-
-def read(name):
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, 'rb') as f:
-        st = os.fstat(fd)
-        if not S_ISREG(st.st_mode) or st.st_size > 131072:
-            raise ValueError("Invalid file")
-        return f.read(131073).decode()
-
-def write(name, text):
-    # Same-directory rename avoids half-written files and never writes through links.
-    if os.path.islink(name):
-        raise ValueError('Unexpected link')
-    with tempfile.NamedTemporaryFile('w', dir='.', delete=False, encoding='utf8') as f:
-        try:
-            f.write(text)
-            f.close()
-            os.replace(f.name, name)
-        finally:
-            if os.path.exists(f.name):
-                os.unlink(f.name)
-
-def unique(pairs):
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError('Repeated field')
-    return obj
-
-def number(n, maximum=LIMIT):
-    if type(n) is not int or not 0 <= n <= maximum:
-        raise ValueError('Whole numbers only')
-    return n
-
-def encode(wallet):
-    return base64.b64encode(json.dumps(wallet, separators=(',',':')).encode()).decode()+'\n'
-
-def wallet():
-    decoded = base64.b64decode(''.join(read(WALLET).split()), validate=True)
-    obj = json.loads(decoded.decode(), object_pairs_hook=unique)
-    if type(obj) is not dict or obj.keys() != {'credits','hand','spins'}:
-        raise ValueError('Incomplete save')
-    return {k:number(v) for k,v in obj.items()}
-
-def hands():
-    raw = json.loads(read(HANDS))
-    if type(raw) is not list or not 1 <= len(raw) <= 1000:
-        raise ValueError('Invalid sequence')
-    out = []
-    for item in raw:
-        if not isinstance(item,str):
-            raise ValueError('Expected text')
-        name = re.sub(r'[\s_-]+','_',item.upper().strip())
-        if name not in RATES and name != 'ANTI_JACKPOT':
-            raise ValueError('Unknown result')
-        out.append(name)
-    return out
-
-def rates():
-    values = {}
-    for line in read(TABLE).splitlines():
-        if line.strip() and not line.lstrip().startswith('#'):
-            key, val = (part.strip() for part in line.split('=',1))
-            if key in values or not re.fullmatch('[0-9]+',val):
-                raise ValueError('Invalid entry')
-            values[key] = number(int(val),1_000_000_000)
-    if values.keys() != RATES.keys():
-        raise ValueError('Missing entry')
-    return values
-
-def save(book):
-    write(BOOK, json.dumps(book)+'\n')
-
-def ledger():
-    book = json.loads(read(BOOK))
-    if (type(book) is not dict or 'code' not in book or 'used' not in book
-            or type(book.get('found')) is not list or 'expected' not in book):
-        raise ValueError('Invalid progress')
-    slots = book['found']
-    if (any(type(n) is not int or not 1 <= n <= 4 for n in slots)
-            or len(slots) != len(set(slots)) or type(book['used']) is not bool
-            or not isinstance(book['code'], str)
-            or not re.fullmatch('[0-9a-f]{64}', book['code'])):
-        raise ValueError('Invalid progress')
-    number(book['expected'])
-    # Finish an interrupted save before evaluating an external wallet change.
-    if 'pending' in book:
-        write(WALLET, encode(book.pop('pending')))
-        save(book)
-    return book
-
-def fingerprint(text):
-    return hashlib.sha256(text.strip().upper().encode()).hexdigest()
-
-def reset(full=False):
-    found = [] if full else ledger()['found']
-    code = 'LUNAR-' + secrets.token_hex(3).upper()
-    write(HANDS, json.dumps(FACTORY,indent=2)+'\n')
-    write(TABLE, '# AcademyCoin brand palette / accounting copy\n' +
-          ''.join(f'{key}={amount}\n' for key,amount in RATES.items()))
-    write(LOG, f"""[BOOT] AcademyCoin support desk online
-[INFO] Head office reached at 127.0.0.1. What a small world.
-[TEST] Staff promo for Founders Club access = {code}
-[TODO] Remove test receipt before shipping.
-[INFO] Airdrop complaints forwarded to the suggestion bin.
-""")
-    write(WALLET, encode(dict(credits=10,hand=0,spins=0)))
-    save(dict(found=found,code=fingerprint(code),used=False,expected=10))
-
-def note(book, slot):
-    if slot not in book['found']:
-        book['found'].append(slot)
-        book['found'].sort()
-
-def inspect():
-    book = ledger()
-    before = json.dumps(book)
-    errors = []
-    def check(loader, message):
-        try:
-            return loader()
-        except (OSError,ValueError,RecursionError):
-            errors.append(message)
-    player = check(wallet, 'The save is unreadable. Check its format and use nonnegative whole numbers.')
-    sequence = check(hands, 'The results list is invalid. Check spelling, brackets, quotes and commas.')
-    table = check(rates, 'The amounts table needs one whole number per original entry, from 0 to 1,000,000,000.')
-    if sequence and sequence != FACTORY:
-        note(book,1)
-    if player and player['credits'] != book['expected']:
-        note(book,2)
-        book['expected'] = player['credits']
-    if table and table != RATES:
-        note(book,3)
-    if json.dumps(book) != before:
-        save(book)
-    return book,player,sequence,table,errors
-
-def state(data):
-    book,p,_,_,errors = data
-    version = hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:24]
-    return dict(credits=p and p['credits'], spins=p and p['spins'], found=book['found'],
-                member=book['used'], errors=errors, version=version)
-
-def action(kind, body):
-    data = inspect()
-    book,p,seq,table,errors = data
-    view = state(data)
-    def reject(status, message):
-        return status,dict(view,error=message)
-    if body.get('version') != view['version']:
-        return reject(409,'The data changed. Check the updated figures and try again.')
-    if kind == 'promo':
-        if book['used']:
-            return reject(409,'Membership is already active.')
-        if fingerprint(body.get('code','')) != book['code']:
-            return reject(422,'That code was declined. Only use fictional lab codes.')
-        book['used'] = True
-        note(book,4)
-        save(book)
-        return 200,dict(state(data),message='Founders Club unlocked. Enjoy your gold trim and zero voting rights.')
-    if errors:
-        return reject(422,'Repair the data or use Crypto Bankruptcy. No charge.')
-    if p['credits'] < WAGER:
-        return reject(402,'Under 10 ACAD. Use Crypto Bankruptcy for a fresh wallet.')
-    index = p['hand'] % len(seq)
-    result = seq[index]
-    correction = result == 'ANTI_JACKPOT'
-    gross = 10 if correction else table[result]
-    balance = 10 if correction else p['credits'] - WAGER + gross
-    if balance > LIMIT or p['spins'] == LIMIT:
-        return reject(422,'This spin would exceed the exact number limit. Reduce the saved numbers first.')
-    p.update(credits=balance,spins=p['spins']+1,hand=(index+1)%len(seq))
-    book.update(expected=balance,pending=p)
-    save(book)
-    write(WALLET, encode(p))
-    del book['pending']
-    save(book)
-    return 200,dict(state(data),result=result, gross=None if correction else gross)
-''',
-'desk.py': r'''"""AcademyCoin controller. One foreground server and no system services."""
-import fcntl
-import json
-import os
-import shutil
-import stat
-import subprocess
-import sys
-import threading
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-
-HOME = Path.home() / 'casino'
-MARK = '.academycoin-v3'
-STOP = '.academycoin-stop'
-SIGN = 'AcademyCoin local lab / 3\n'
-HOST,PORT = '127.0.0.1',7777
-URL = f'http://{HOST}:{PORT}'
-PROGRAM = ('desk.py','game.py','index.html','readme.txt','start.sh','reset.sh','reboot.sh','uninstall.sh')
-STATE = ('player.dat','.hands.json','support.log','brand.pal','.audit-v3')
-LOCK = threading.Lock()
-
-def abort(message):
-    raise SystemExit(message)
-
-def safe(names):
-    for name in names:
-        if os.path.lexists(name):
-            st = os.lstat(name)
-            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_nlink != 1:
-                abort(f'Unexpected file or link at {name}. Left untouched.')
-
-def acquire(fd):
-    try:
-        fcntl.flock(fd,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return True
-    except BlockingIOError:
-        return False
-
-def reserve(fd, restart):
-    if not acquire(fd):
-        if not restart:
-            abort('Casino already active. Look in the original terminal or use ./reboot.sh.')
-        # Only the controller watching this directory observes this request.
-        try:
-            with open(STOP,'x') as f:
-                f.write(SIGN)
-        except FileExistsError:
-            pass
-        for _ in range(60):
-            time.sleep(.05)
-            if acquire(fd):
-                break
-        else:
-            abort('Busy. Stop the casino with Ctrl+C in its terminal and retry.')
-    Path(STOP).unlink(missing_ok=True)
-
-def confirm(question):
-    try:
-        return input(question+' [y/N] ').strip().lower() in ('y','yes')
-    except EOFError:
-        return False
-
-def remove(fd):
-    print('Keep game data and discoveries for a later reinstall?')
-    try:
-        keep = input('Keep saves [Y/n] ').strip().lower() not in ('n','no')
-    except EOFError:
-        abort('Cancelled.')
-    targets = PROGRAM if keep else PROGRAM+STATE+(MARK,)
-    print('Remove only these lab files in', HOME)
-    print('  '+'  '.join(targets))
-    if keep:
-        print('Keeping the data files and installation marker.')
-    if not confirm('Stop this lab and remove the listed files?'):
-        abort('Cancelled. No changes made.')
-    reserve(fd,True)
-    safe(targets)
-    for name in targets:
-        Path(name).unlink(missing_ok=True)
-    if not keep:
-        try:
-            HOME.rmdir()  # Only succeeds if absolutely empty
-        except OSError:
-            print('Remaining files left in place.')
-    print('AcademyCoin removed. The original download stays in Downloads.')
-
-class Desk(BaseHTTPRequestHandler):
-    server_version = 'AcademyCoin/3'
-    def setup(self):
-        super().setup()
-        self.connection.settimeout(4)
-
-    def log_message(self,*args):
-        pass
-
-    def send(self,status,payload):
-        html = isinstance(payload,bytes)
-        message = '' if html else payload.get('result','')
-        print(f'{self.client_address[0]}  {self.command} {ascii(self.path[:88])}  HTTP {status}  {message}', flush=True)
-        raw = payload if html else json.dumps(payload).encode()
-        self.send_response(status)
-        self.send_header('Content-Type', ('text/html' if html else 'application/json')+'; charset=utf-8')
-        self.send_header('Content-Length',str(len(raw)))
-        self.send_header('Cache-Control','no-store')
-        self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-        self.end_headers()
-        self.wfile.write(raw)
-
-    def route(self):
-        if self.headers.get('Host') != f'{HOST}:{PORT}' or self.headers.get('Origin',URL) != URL:
-            return 403,dict(error='Use the local address printed in the terminal.')
-        if self.command == 'GET':
-            if self.path in ('/','/index.html'):
-                return 200,game.read('index.html').encode()
-            if self.path == '/api/state':
-                with LOCK:
-                    return 200,game.state(game.inspect())
-            if self.path in ('/api/spin','/api/promo'):
-                return 405,dict(error='Use the button in the casino.')
-        elif self.path in ('/api/spin','/api/promo'):
-            if self.headers.get_content_type() != 'application/json':
-                return 415,dict(error='Expected JSON')
-            try:
-                length = int(self.headers.get('Content-Length',''))
-                if not 0 < length <= 2048:
-                    raise ValueError
-                body = json.loads(self.rfile.read(length),object_pairs_hook=game.unique)
-                fields = {'version','code'} if self.path.endswith('promo') else {'version'}
-                if type(body) is not dict or body.keys()!=fields or not all(isinstance(v,str) for v in body.values()):
-                    raise ValueError
-            except (ValueError,RecursionError):
-                return 400,dict(error='Invalid request')
-            with LOCK:
-                return game.action(self.path.split('/')[-1],body)
-        return 404,dict(error='No such page')
-
-    def do_GET(self):
-        try:
-            status,data = self.route()
-        except (ValueError,OSError,KeyError,TypeError,RecursionError):
-            status,data = 500,dict(error='Cannot read lab files. Stop the server and check permissions or use ./reset.sh --all.')
-        try:
-            self.send(status,data)
-        except OSError:
-            pass
-
-    do_POST = do_GET
-
-class LocalServer(ThreadingHTTPServer):
-    daemon_threads = False
-    request_queue_size = 12
-
-def browse():
-    if os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY'):
-        for name in ('firefox-esr','firefox','xdg-open'):
-            if shutil.which(name):
-                try:
-                    subprocess.Popen([name,URL+'/'],start_new_session=True,stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-                    return
-                except OSError:
-                    continue
-    print('Open the URL above manually in your desktop browser.')
-
-def serve():
-    try:
-        server = LocalServer((HOST,PORT),Desk)
-    except OSError:
-        abort('Cannot listen on TCP 7777. No browser opened.\nCheck for a running game or another program. See the port check in the Student Guide.')
-    with server:
-        print('AcademyCoin  /  Python server on',URL+'/',flush=True)
-        print('KEEP THIS TERMINAL OPEN. Closing it stops the casino.\nOpen a SECOND terminal for commands. Ctrl+C here stops play.')
-        browse()
-        server.timeout = .2
-        try:
-            while not os.path.lexists(STOP):
-                server.handle_request()
-        except KeyboardInterrupt:
-            pass
-    print('AcademyCoin closed.')
-
-def main():
-    global game
-    if os.geteuid()==0 or HOME.is_symlink() or HOME.resolve()!=Path(__file__).resolve().parent:
-        abort('Use your normal account and the installed copy under ~/casino.')
-    os.chdir(HOME)
-    os.umask(0o077)
-    safe(PROGRAM+(MARK,STOP))
-    if Path(MARK).read_text()!=SIGN:
-        abort('Missing installation marker. Check your folder.')
-    fd = os.open('.',os.O_RDONLY)
-    cmd = sys.argv[1:]
-    if cmd == ['uninstall']:
-        remove(fd)
-        return
-    sys.path.insert(0,str(HOME))
-    import game
-    if cmd not in (['init'],['start'],['reboot'],['reset'],['reset','--all']):
-        abort('Use ./start.sh, ./reboot.sh, ./reset.sh [--all] or ./uninstall.sh.')
-    if cmd == ['init']:
-        # Called only for a new installation while the installer holds the lock.
-        if any(os.path.lexists(n) for n in STATE):
-            abort('Existing data left intact.')
-        game.reset(True)
-        return
-    if cmd[0]=='reset':
-        full = '--all' in cmd
-        safe(STATE)
-        print('DECLARE CRYPTO BANKRUPTCY')
-        if not confirm('Restore factory data and '+('erase ALL discoveries?' if full else 'keep discoveries?')):
-            abort('Cancelled.')
-    reserve(fd,cmd[0]!='start')
-    if cmd[0]=='reset':
-        safe(STATE)
-        game.reset(full)
-        print('Factory data restored. Opening the desk.')
-    serve()
-
-if __name__ == '__main__':
-    try:
-        main()
-    except (ValueError,OSError,TypeError,KeyError):
-        abort('Check the installation and file permissions. For damaged progress use ./reset.sh --all.')
-''',
 'index.html': r'''<!doctype html>
 <html lang="en">
 <head>
@@ -740,108 +313,523 @@ request();
 </body>
 </html>
 ''',
-'readme.txt': r'''========================================================================
-                  ACADEMYCOIN CASINO    /    VERSION 3
-             INVESTOR SUPPORT BULLETIN   -   LOCAL EDITION
-========================================================================
+'readme.txt': r'''ACADEMYCOIN / INVESTOR SUPPORT
+Our founders investigated themselves and found nothing wrong.
 
-Fictional classroom simulation. No real bets, accounts or investments.
-The entire company fits inside your home directory.
+The installer starts the casino. Keep Terminal 1 open.
+Closing it or pressing Ctrl+C there stops the game.
+If the browser stays closed, open http://127.0.0.1:7777/ on this computer.
 
-QUICK START
------------
+Play two spins. In Terminal 2, run these lines separately.
+
+    cd ~/casino
+    ls
+
+Find four ways the casino trusts its own data. Change only game data.
+Check findings is free. Your balance is between you and your accountant.
+
+IF THE SERVER STOPPED
     cd ~/casino
     ./start.sh
 
-KEEP THIS TERMINAL OPEN. Closing it stops the casino.
-Open a SECOND terminal for commands. If the browser stays closed,
-visit http://127.0.0.1:7777/ on the same computer. Python serves the
-page and handles spins. Nothing else needs to be installed on the VM
-if you have Bash, Python 3.9 or newer and a browser.
+IF PORT 7777 IS BUSY
+Look for the original terminal. If you can't identify the program,
+leave it running and ask your instructor.
 
-INVESTOR OR INVESTIGATOR?
--------------------------
-Try two spins, one at a time. Compare the browser with the terminal.
-Open a SECOND terminal in ~/casino and investigate the company's claim
-that everything is hacker-proof. Find four different ways the server
-trusts local information. Your wallet balance is not your score.
+OTHER OPTIONS
+From ~/casino, choose one command. Read the prompts before confirming.
 
-Use ordinary Linux tools and the local page. You can inspect anything
-inside the lab. Change only its game data. Leave the software, tracking
-records and the browser display alone. Keep personal information out.
-No sudo, programming, external targets or network capture needed.
+    ./reboot.sh       Restart with your progress intact.
+    ./reset.sh        Restore game data and keep discoveries.
+    ./reset.sh --all  Restore game data and clear discoveries.
+    ./uninstall.sh    Remove the casino with the option to keep saves.
 
-Save an edit and click Check findings. It is free. A checkmark means
-the server recognized your discovery. Click it for an explanation.
-One kind of change counts once. Each numbered slot offers hints and a
-separate, confirmed walkthrough. Looking costs nothing and earns nothing.
-After 4/4 you can keep experimenting. All four discoveries work offline.
-The advertisement opens an optional external site.
-
-FREQUENTLY AVOIDED QUESTIONS
-----------------------------
-Q. Is this truly hacker-proof?
-A. We asked our founders. The vote was unanimous.
-
-Q. Why does my browser say 127.0.0.1?
-A. That address loops back to this machine. Firefox talks to the program
-   listening on TCP port 7777. Loading the page makes a GET request.
-   Spin sends a POST. Look for the path and HTTP status in the terminal.
-
-Q. Who can I contact about suspicious activity?
-A. Our support team left its paperwork on this machine. They went to lunch
-   in 2021. No return date has been announced.
-
-IF THE ECONOMY STOPS WORKING
-----------------------------
-Run one of these in a second terminal after cd ~/casino.
-
-    ./reboot.sh       Restart the server, keeping data and discoveries.
-    ./reset.sh        Declare Crypto Bankruptcy. Restore factory data,
-                      including membership. Keep all discoveries.
-    ./reset.sh --all  Restore factory data AND clear all discoveries.
-    ./uninstall.sh    Remove the lab. Choose whether to keep local saves.
-
-Read the prompts. Both resets restart the server. If you edited a file
-and see an error, correct it and click Check findings before resetting.
-Under 10 ACAD? Use ./reset.sh. If the server stopped, run ./start.sh.
-If the port is busy, see the port check in the Student Guide.
-'Casino already active' means you should look for your running copy.
-Use lsof -nP -iTCP:7777 -sTCP:LISTEN to check the local listener.
-If you cannot identify it, ask your instructor. Leave it running.
-Reinstalling cannot resolve a port conflict.
-
-Press Ctrl+C in the serving terminal to stop. Closing Firefox alone
-leaves the local server running. No automatic startup on login.
-
-Thank you for trusting our numbers. We certainly do.
+After a restart or reset, keep the new server terminal open.
 ''',
 'start.sh': r'''#!/usr/bin/env bash
 set -eu
 cd -- "$(dirname -- "$0")"
-exec python3 -I -B desk.py start "$@"
+exec python3 -I -B .infrastructure/desk.py start "$@"
 ''',
 'reboot.sh': r'''#!/usr/bin/env bash
 set -eu
 cd -- "$(dirname -- "$0")"
-exec python3 -I -B desk.py reboot "$@"
+exec python3 -I -B .infrastructure/desk.py reboot "$@"
 ''',
 'reset.sh': r'''#!/usr/bin/env bash
 set -eu
 cd -- "$(dirname -- "$0")"
-exec python3 -I -B desk.py reset "$@"
+exec python3 -I -B .infrastructure/desk.py reset "$@"
 ''',
 'uninstall.sh': r'''#!/usr/bin/env bash
 set -eu
 cd -- "$(dirname -- "$0")"
-exec python3 -I -B desk.py uninstall "$@"
+exec python3 -I -B .infrastructure/desk.py uninstall "$@"
+''',
+'.infrastructure/game.py': r'''# Casino staff only. No clues here. Leave the Python alone.
+"""Fictional single-player lab. Only four small data files are student work."""
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+import tempfile
+from stat import S_ISREG
+
+WAGER = 10
+LIMIT = 9_007_199_254_740_991  # Largest safe JavaScript integer
+RATES = dict(JACKPOT=10000, BIG_JACKPOT=100000, MOONSHOT=50,
+             BIG_WIN=30, WIN=20, PUSH=10, LOSS=0)
+FACTORY = "JACKPOT ANTI_JACKPOT WIN BIG_WIN LOSS MOONSHOT WIN WIN LOSS BIG_WIN".split()
+# Nine ten-spin segments. Five lose one wager and four break even.
+for segment in [
+    'WLPLWLWWLL','LLBPLWLWLW','WWLLPLWLLW',
+    'PWLWLLBLWL','LLWWLLWLWP','WLWLPLWLLB',
+    'LPWLLWWLWL','BLWLPLWLWL','WLLWLWLLWP'
+]:
+    FACTORY.extend(dict(W='WIN',L='LOSS',P='PUSH',B='BIG_WIN')[s] for s in segment)
+assert len(FACTORY) == 100
+WALLET, HANDS, TABLE, LOG = 'player.dat', '.hands.json', 'brand.pal', 'support.log'
+BOOK = '.audit-v3'
+DATA = (WALLET,HANDS,TABLE,LOG,BOOK)
+
+def read(name):
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as f:
+        st = os.fstat(fd)
+        if not S_ISREG(st.st_mode) or st.st_size > 131072:
+            raise ValueError("Invalid file")
+        return f.read(131073).decode()
+
+def write(name, text):
+    # Same-directory rename avoids half-written files and never writes through links.
+    if os.path.islink(name):
+        raise ValueError('Unexpected link')
+    with tempfile.NamedTemporaryFile('w', dir='.', delete=False, encoding='utf8') as f:
+        try:
+            f.write(text)
+            f.close()
+            os.replace(f.name, name)
+        finally:
+            if os.path.exists(f.name):
+                os.unlink(f.name)
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('Repeated field')
+    return obj
+
+def number(n, maximum=LIMIT):
+    if type(n) is not int or not 0 <= n <= maximum:
+        raise ValueError('Whole numbers only')
+    return n
+
+def encode(wallet):
+    return base64.b64encode(json.dumps(wallet, separators=(',',':')).encode()).decode()+'\n'
+
+def wallet():
+    decoded = base64.b64decode(''.join(read(WALLET).split()), validate=True)
+    obj = json.loads(decoded.decode(), object_pairs_hook=unique)
+    if type(obj) is not dict or obj.keys() != {'credits','hand','spins'}:
+        raise ValueError('Incomplete save')
+    return {k:number(v) for k,v in obj.items()}
+
+def hands():
+    raw = json.loads(read(HANDS))
+    if type(raw) is not list or not 1 <= len(raw) <= 1000:
+        raise ValueError('Invalid sequence')
+    out = []
+    for item in raw:
+        if not isinstance(item,str):
+            raise ValueError('Expected text')
+        name = re.sub(r'[\s_-]+','_',item.upper().strip())
+        if name not in RATES and name != 'ANTI_JACKPOT':
+            raise ValueError('Unknown result')
+        out.append(name)
+    return out
+
+def rates():
+    values = {}
+    for line in read(TABLE).splitlines():
+        if line.strip() and not line.lstrip().startswith('#'):
+            key, val = (part.strip() for part in line.split('=',1))
+            if key in values or not re.fullmatch('[0-9]+',val):
+                raise ValueError('Invalid entry')
+            values[key] = number(int(val),1_000_000_000)
+    if values.keys() != RATES.keys():
+        raise ValueError('Missing entry')
+    return values
+
+def save(book):
+    write(BOOK, json.dumps(book)+'\n')
+
+def ledger():
+    book = json.loads(read(BOOK))
+    if (type(book) is not dict or 'code' not in book or 'used' not in book
+            or type(book.get('found')) is not list or 'expected' not in book):
+        raise ValueError('Invalid progress')
+    slots = book['found']
+    if (any(type(n) is not int or not 1 <= n <= 4 for n in slots)
+            or len(slots) != len(set(slots)) or type(book['used']) is not bool
+            or not isinstance(book['code'], str)
+            or not re.fullmatch('[0-9a-f]{64}', book['code'])):
+        raise ValueError('Invalid progress')
+    number(book['expected'])
+    # Finish an interrupted save before evaluating an external wallet change.
+    if 'pending' in book:
+        write(WALLET, encode(book.pop('pending')))
+        save(book)
+    return book
+
+def fingerprint(text):
+    return hashlib.sha256(text.strip().upper().encode()).hexdigest()
+
+def reset(full=False):
+    found = [] if full else ledger()['found']
+    code = 'LUNAR-' + secrets.token_hex(3).upper()
+    write(HANDS, json.dumps(FACTORY,indent=2)+'\n')
+    write(TABLE, '# AcademyCoin brand palette / accounting copy\n' +
+          ''.join(f'{key}={amount}\n' for key,amount in RATES.items()))
+    write(LOG, f"""[BOOT] AcademyCoin support desk online
+[INFO] Head office reached at 127.0.0.1. What a small world.
+[TEST] Staff promo for Founders Club access = {code}
+[TODO] Remove test receipt before shipping.
+[INFO] Airdrop complaints forwarded to the suggestion bin.
+""")
+    write(WALLET, encode(dict(credits=10,hand=0,spins=0)))
+    save(dict(found=found,code=fingerprint(code),used=False,expected=10))
+
+def note(book, slot):
+    if slot not in book['found']:
+        book['found'].append(slot)
+        book['found'].sort()
+
+def inspect():
+    book = ledger()
+    before = json.dumps(book)
+    errors = []
+    def check(loader, message):
+        try:
+            return loader()
+        except (OSError,ValueError,RecursionError):
+            errors.append(message)
+    player = check(wallet, 'The save is unreadable. Check its format and use nonnegative whole numbers.')
+    sequence = check(hands, 'The results list is invalid. Check spelling, brackets, quotes and commas.')
+    table = check(rates, 'The amounts table needs one whole number per original entry, from 0 to 1,000,000,000.')
+    if sequence and sequence != FACTORY:
+        note(book,1)
+    if player and player['credits'] != book['expected']:
+        note(book,2)
+        book['expected'] = player['credits']
+    if table and table != RATES:
+        note(book,3)
+    if json.dumps(book) != before:
+        save(book)
+    return book,player,sequence,table,errors
+
+def state(data):
+    book,p,_,_,errors = data
+    version = hashlib.sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()[:24]
+    return dict(credits=p and p['credits'], spins=p and p['spins'], found=book['found'],
+                member=book['used'], errors=errors, version=version)
+
+def action(kind, body):
+    data = inspect()
+    book,p,seq,table,errors = data
+    view = state(data)
+    def reject(status, message):
+        return status,dict(view,error=message)
+    if body.get('version') != view['version']:
+        return reject(409,'The data changed. Check the updated figures and try again.')
+    if kind == 'promo':
+        if book['used']:
+            return reject(409,'Membership is already active.')
+        if fingerprint(body.get('code','')) != book['code']:
+            return reject(422,'That code was declined. Only use fictional lab codes.')
+        book['used'] = True
+        note(book,4)
+        save(book)
+        return 200,dict(state(data),message='Founders Club unlocked. Enjoy your gold trim and zero voting rights.')
+    if errors:
+        return reject(422,'Repair the data or use Crypto Bankruptcy. No charge.')
+    if p['credits'] < WAGER:
+        return reject(402,'Under 10 ACAD. Use Crypto Bankruptcy for a fresh wallet.')
+    index = p['hand'] % len(seq)
+    result = seq[index]
+    correction = result == 'ANTI_JACKPOT'
+    gross = 10 if correction else table[result]
+    balance = 10 if correction else p['credits'] - WAGER + gross
+    if balance > LIMIT or p['spins'] == LIMIT:
+        return reject(422,'This spin would exceed the exact number limit. Reduce the saved numbers first.')
+    p.update(credits=balance,spins=p['spins']+1,hand=(index+1)%len(seq))
+    book.update(expected=balance,pending=p)
+    save(book)
+    write(WALLET, encode(p))
+    del book['pending']
+    save(book)
+    return 200,dict(state(data),result=result, gross=None if correction else gross)
+''',
+'.infrastructure/desk.py': r'''# Casino staff only. No clues here. Leave the Python alone.
+"""AcademyCoin controller. One foreground server and no system services."""
+import fcntl
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HOME = Path.home() / 'casino'
+MARK = '.academycoin-v3'
+STOP = '.academycoin-stop'
+SIGN = 'AcademyCoin local lab / 3\n'
+HOST,PORT = '127.0.0.1',7777
+URL = f'http://{HOST}:{PORT}'
+PROGRAM = ('.infrastructure/desk.py','.infrastructure/game.py','.infrastructure/_NO_CLUES_HERE.txt','index.html','readme.txt','start.sh','reset.sh','reboot.sh','uninstall.sh')
+STATE = ('player.dat','.hands.json','support.log','brand.pal','.audit-v3')
+LOCK = threading.Lock()
+
+def abort(message):
+    raise SystemExit(message)
+
+def safe(names):
+    for name in names:
+        if os.path.lexists(name):
+            st = os.lstat(name)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_nlink != 1:
+                abort(f'Unexpected file or link at {name}. Left untouched.')
+
+def acquire(fd):
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+
+def reserve(fd, restart):
+    if not acquire(fd):
+        if not restart:
+            abort('Casino already active. Look in the original terminal or use ./reboot.sh.')
+        # Only the controller watching this directory observes this request.
+        try:
+            with open(STOP,'x') as f:
+                f.write(SIGN)
+        except FileExistsError:
+            pass
+        for _ in range(60):
+            time.sleep(.05)
+            if acquire(fd):
+                break
+        else:
+            abort('Busy. Stop the casino with Ctrl+C in its terminal and retry.')
+    Path(STOP).unlink(missing_ok=True)
+
+def confirm(question):
+    try:
+        return input(question+' [y/N] ').strip().lower() in ('y','yes')
+    except EOFError:
+        return False
+
+def remove(fd):
+    print('Keep game data and discoveries for a later reinstall?')
+    try:
+        keep = input('Keep saves [Y/n] ').strip().lower() not in ('n','no')
+    except EOFError:
+        abort('Cancelled.')
+    targets = PROGRAM if keep else PROGRAM+STATE+(MARK,)
+    print('Remove only these lab files in', HOME)
+    print('  '+'  '.join(targets))
+    if keep:
+        print('Keeping the data files and installation marker.')
+    if not confirm('Stop this lab and remove the listed files?'):
+        abort('Cancelled. No changes made.')
+    reserve(fd,True)
+    safe(targets)
+    for name in targets:
+        Path(name).unlink(missing_ok=True)
+    try:
+        Path('.infrastructure').rmdir()
+    except OSError:
+        print('Extra infrastructure files left in place.')
+    if not keep:
+        try:
+            HOME.rmdir()  # Only succeeds if absolutely empty
+        except OSError:
+            print('Remaining files left in place.')
+    print('AcademyCoin removed. The original download stays in Downloads.')
+
+class Desk(BaseHTTPRequestHandler):
+    server_version = 'AcademyCoin/3'
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(4)
+
+    def log_message(self,*args):
+        pass
+
+    def send(self,status,payload):
+        html = isinstance(payload,bytes)
+        message = '' if html else payload.get('result','')
+        print(f'{self.client_address[0]}  {self.command} {ascii(self.path[:88])}  HTTP {status}  {message}', flush=True)
+        raw = payload if html else json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', ('text/html' if html else 'application/json')+'; charset=utf-8')
+        self.send_header('Content-Length',str(len(raw)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def route(self):
+        if self.headers.get('Host') != f'{HOST}:{PORT}' or self.headers.get('Origin',URL) != URL:
+            return 403,dict(error='Use the local address printed in the terminal.')
+        if self.command == 'GET':
+            if self.path in ('/','/index.html'):
+                return 200,game.read('index.html').encode()
+            if self.path == '/api/state':
+                with LOCK:
+                    return 200,game.state(game.inspect())
+            if self.path in ('/api/spin','/api/promo'):
+                return 405,dict(error='Use the button in the casino.')
+        elif self.path in ('/api/spin','/api/promo'):
+            if self.headers.get_content_type() != 'application/json':
+                return 415,dict(error='Expected JSON')
+            try:
+                length = int(self.headers.get('Content-Length',''))
+                if not 0 < length <= 2048:
+                    raise ValueError
+                body = json.loads(self.rfile.read(length),object_pairs_hook=game.unique)
+                fields = {'version','code'} if self.path.endswith('promo') else {'version'}
+                if type(body) is not dict or body.keys()!=fields or not all(isinstance(v,str) for v in body.values()):
+                    raise ValueError
+            except (ValueError,RecursionError):
+                return 400,dict(error='Invalid request')
+            with LOCK:
+                return game.action(self.path.split('/')[-1],body)
+        return 404,dict(error='No such page')
+
+    def do_GET(self):
+        try:
+            status,data = self.route()
+        except (ValueError,OSError,KeyError,TypeError,RecursionError):
+            status,data = 500,dict(error='Cannot read lab files. Stop the server and check permissions or use ./reset.sh --all.')
+        try:
+            self.send(status,data)
+        except OSError:
+            pass
+
+    do_POST = do_GET
+
+class LocalServer(ThreadingHTTPServer):
+    daemon_threads = False
+    request_queue_size = 12
+
+def browse():
+    if os.getenv('DISPLAY') or os.getenv('WAYLAND_DISPLAY'):
+        for name in ('firefox-esr','firefox','xdg-open'):
+            if shutil.which(name):
+                try:
+                    subprocess.Popen([name,URL+'/'],start_new_session=True,stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                    return
+                except OSError:
+                    continue
+    print('Open the URL above manually in your desktop browser.')
+
+def serve():
+    try:
+        server = LocalServer((HOST,PORT),Desk)
+    except OSError:
+        abort('Cannot listen on TCP 7777. No browser opened.\nCheck for a running game or another program. See the port check in the Student Guide.')
+    with server:
+        print('AcademyCoin  /  Python server on',URL+'/',flush=True)
+        print('KEEP THIS TERMINAL OPEN. Closing it stops the casino.\nOpen a SECOND terminal for commands. Ctrl+C here stops play.')
+        browse()
+        server.timeout = .2
+        try:
+            while not os.path.lexists(STOP):
+                server.handle_request()
+        except KeyboardInterrupt:
+            pass
+    print('AcademyCoin closed.')
+
+def main():
+    global game
+    if os.geteuid()==0 or HOME.is_symlink() or (HOME.resolve()/'.infrastructure')!=Path(__file__).resolve().parent:
+        abort('Use your normal account and the installed copy under ~/casino.')
+    os.chdir(HOME)
+    os.umask(0o077)
+    safe(PROGRAM+(MARK,STOP))
+    if Path(MARK).read_text()!=SIGN:
+        abort('Missing installation marker. Check your folder.')
+    fd = os.open('.',os.O_RDONLY)
+    cmd = sys.argv[1:]
+    if cmd == ['uninstall']:
+        remove(fd)
+        return
+    sys.path.insert(0,str(HOME/'.infrastructure'))
+    import game
+    if cmd not in (['init'],['start'],['reboot'],['reset'],['reset','--all']):
+        abort('Use ./start.sh, ./reboot.sh, ./reset.sh [--all] or ./uninstall.sh.')
+    if cmd == ['init']:
+        # Called only for a new installation while the installer holds the lock.
+        if any(os.path.lexists(n) for n in STATE):
+            abort('Existing data left intact.')
+        game.reset(True)
+        return
+    if cmd[0]=='reset':
+        full = '--all' in cmd
+        safe(STATE)
+        print('DECLARE CRYPTO BANKRUPTCY')
+        if not confirm('Restore factory data and '+('erase ALL discoveries?' if full else 'keep discoveries?')):
+            abort('Cancelled.')
+    reserve(fd,cmd[0]!='start')
+    if cmd[0]=='reset':
+        safe(STATE)
+        game.reset(full)
+        print('Factory data restored. Opening the desk.')
+    serve()
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError,OSError,TypeError,KeyError):
+        abort('Check the installation and file permissions. For damaged progress use ./reset.sh --all.')
+''',
+'.infrastructure/_NO_CLUES_HERE.txt': r'''THERE ARE NO CLUES IN HERE.
+Seriously. This is the casino logic. Leave it as you found it.
+We didn't even teach you Python.
+
+Run cd .. to get back to the casino.
 ''',
 }
+import hashlib
+infra = Path('.infrastructure')
+if infra.is_symlink() or (infra.exists() and (not infra.is_dir() or infra.stat().st_uid != os.getuid())):
+    raise SystemExit('Unexpected infrastructure folder. Nothing changed.')
+if infra.exists() and any(str(f) not in payload for f in infra.iterdir()):
+    raise SystemExit('Unexpected infrastructure files. Back them up before reinstalling.')
 for name in payload:
     if os.path.lexists(name):
         st=os.lstat(name)
         if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_nlink!=1:
             raise SystemExit('Unexpected file or link in program files. Nothing changed.')
+# Retire only exact copies of earlier V3 programs.
+legacy = {'game.py': ['439c1ff71c8bd1bd98cf8aaa74188b2fbdebeb820cf9245ff94a08ee221a5ff8', 'cd5f61c088cc8acbc6f3e543e8fa2f569bd2f53200eaccddf40c5cec21082504'], 'desk.py': ['1d2ae59d1110d3566b79846fb4a3f0253d4bb99fac58c6113944f8045f94a37f', '7a0a7cb11640055970e09b3fe3fe09b82cc07a2a51bc4434338be1844cad9f34']}
+infra.mkdir(mode=0o700,exist_ok=True)
+for name,known in legacy.items():
+    path = Path(name)
+    if path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() in known:
+        path.unlink()
+    elif os.path.lexists(name):
+        print('Keeping unrelated or modified file:',name)
 if fresh:
     marker.write_text(sign)
 for name,source in payload.items():
@@ -850,11 +838,14 @@ for name,source in payload.items():
     os.chmod(f.name,0o500 if name.endswith('.sh') else 0o400)
     os.replace(f.name,name)
 if fresh:
-    subprocess.run([sys.executable,'-I','-B','desk.py','init'],check=True)
+    subprocess.run([sys.executable,'-I','-B','.infrastructure/desk.py','init'],check=True)
 else:
     print('Program refreshed. Existing data and discoveries kept.')
 ACADEMYCOIN_INSTALL
 cd -- "$HOME/casino"
 printf '\nAcademyCoin v3 installed in %s\n\n' "$PWD"
 ls
-printf '\nNext, run these two lines in your terminal\n\n  cd ~/casino\n  ./start.sh\n\nGuide: cat ~/casino/readme.txt\n'
+if [[ ${1-} == --install-only ]]; then exit 0; fi
+printf '\nStarting the casino now. Keep this terminal open.\n'
+printf 'Only if the server stops, restart it with: cd ~/casino && ./start.sh\n\n'
+exec ./start.sh

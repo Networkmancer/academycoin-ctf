@@ -52,7 +52,7 @@ def check():
     root.mkdir()
     sentinel=root/'notes.txt'
     sentinel.write_text('keep')
-    install=['bash',str(installer)]
+    install=['bash',str(installer),'--install-only']
     run(install,success=False)
     assert sentinel.read_text()=='keep'
     sentinel.unlink()
@@ -132,7 +132,7 @@ def check():
     print('Data validation, repeats, concurrent clicks, lifecycle OK')
     # Run every order through the installed game's normal state functions.
     os.chdir(root)
-    sys.path.insert(0,str(root))
+    sys.path.insert(0,str(root/'.infrastructure'))
     sys.dont_write_bytecode=True
     import game
     for order in itertools.permutations(range(1,5)):
@@ -171,7 +171,7 @@ def check():
     p=launch()
     run([remove],'y\ny\n')
     p.wait(timeout=4)
-    assert w.exists() and not (root/'desk.py').exists()
+    assert w.exists() and not (root/'.infrastructure').exists()
     run(install)
     old=h.read_text()
     h.unlink()

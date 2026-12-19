@@ -1,3 +1,4 @@
+# Casino staff only. No clues here. Leave the Python alone.
 """Fictional single-player lab. Only four small data files are student work."""
 import base64
 import hashlib

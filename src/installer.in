@@ -3,6 +3,10 @@
 set -euo pipefail
 if (( EUID == 0 )); then echo 'Use your regular student account without sudo.' >&2; exit 1; fi
 command -v python3 >/dev/null || { echo 'Python 3.9+ is required.' >&2; exit 1; }
+case "${1-}" in
+  ''|--install-only) ;;
+  *) echo 'Usage: ./install_casino.sh [--install-only]' >&2; exit 2 ;;
+esac
 python3 -I -B - <<'ACADEMYCOIN_INSTALL'
 import fcntl, os, stat, subprocess, sys, tempfile
 from pathlib import Path
@@ -29,11 +33,26 @@ if not fresh and (marker.is_symlink() or not marker.is_file() or marker.read_tex
 payload = {
 # GENERATED FILES
 }
+import hashlib
+infra = Path('.infrastructure')
+if infra.is_symlink() or (infra.exists() and (not infra.is_dir() or infra.stat().st_uid != os.getuid())):
+    raise SystemExit('Unexpected infrastructure folder. Nothing changed.')
+if infra.exists() and any(str(f) not in payload for f in infra.iterdir()):
+    raise SystemExit('Unexpected infrastructure files. Back them up before reinstalling.')
 for name in payload:
     if os.path.lexists(name):
         st=os.lstat(name)
         if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_nlink!=1:
             raise SystemExit('Unexpected file or link in program files. Nothing changed.')
+# Retire only exact copies of earlier V3 programs.
+legacy = {'game.py': ['439c1ff71c8bd1bd98cf8aaa74188b2fbdebeb820cf9245ff94a08ee221a5ff8', 'cd5f61c088cc8acbc6f3e543e8fa2f569bd2f53200eaccddf40c5cec21082504'], 'desk.py': ['1d2ae59d1110d3566b79846fb4a3f0253d4bb99fac58c6113944f8045f94a37f', '7a0a7cb11640055970e09b3fe3fe09b82cc07a2a51bc4434338be1844cad9f34']}
+infra.mkdir(mode=0o700,exist_ok=True)
+for name,known in legacy.items():
+    path = Path(name)
+    if path.is_file() and not path.is_symlink() and hashlib.sha256(path.read_bytes()).hexdigest() in known:
+        path.unlink()
+    elif os.path.lexists(name):
+        print('Keeping unrelated or modified file:',name)
 if fresh:
     marker.write_text(sign)
 for name,source in payload.items():
@@ -42,11 +61,14 @@ for name,source in payload.items():
     os.chmod(f.name,0o500 if name.endswith('.sh') else 0o400)
     os.replace(f.name,name)
 if fresh:
-    subprocess.run([sys.executable,'-I','-B','desk.py','init'],check=True)
+    subprocess.run([sys.executable,'-I','-B','.infrastructure/desk.py','init'],check=True)
 else:
     print('Program refreshed. Existing data and discoveries kept.')
 ACADEMYCOIN_INSTALL
 cd -- "$HOME/casino"
 printf '\nAcademyCoin v3 installed in %s\n\n' "$PWD"
 ls
-printf '\nNext, run these two lines in your terminal\n\n  cd ~/casino\n  ./start.sh\n\nGuide: cat ~/casino/readme.txt\n'
+if [[ ${1-} == --install-only ]]; then exit 0; fi
+printf '\nStarting the casino now. Keep this terminal open.\n'
+printf 'Only if the server stops, restart it with: cd ~/casino && ./start.sh\n\n'
+exec ./start.sh

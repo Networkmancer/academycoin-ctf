@@ -9,8 +9,16 @@ for cmd in ('start','reboot','reset','uninstall'):
     files[cmd+'.sh'] = f'''#!/usr/bin/env bash
 set -eu
 cd -- "$(dirname -- "$0")"
-exec python3 -I -B desk.py {cmd} "$@"
+exec python3 -I -B .infrastructure/desk.py {cmd} "$@"
 '''
+for name in ('game.py','desk.py'):
+    files['.infrastructure/'+name] = files.pop(name)
+files['.infrastructure/_NO_CLUES_HERE.txt'] = (
+    "THERE ARE NO CLUES IN HERE.\n"
+    "Seriously. This is the casino logic. Leave it as you found it.\n"
+    "We didn't even teach you Python.\n\n"
+    "Run cd .. to get back to the casino.\n"
+)
 pieces = []
 for name, data in files.items():
     if "'''" in data or '\nACADEMYCOIN_INSTALL\n' in data or not data.endswith('\n'):

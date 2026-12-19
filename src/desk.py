@@ -1,3 +1,4 @@
+# Casino staff only. No clues here. Leave the Python alone.
 """AcademyCoin controller. One foreground server and no system services."""
 import fcntl
 import json
@@ -17,7 +18,7 @@ STOP = '.academycoin-stop'
 SIGN = 'AcademyCoin local lab / 3\n'
 HOST,PORT = '127.0.0.1',7777
 URL = f'http://{HOST}:{PORT}'
-PROGRAM = ('desk.py','game.py','index.html','readme.txt','start.sh','reset.sh','reboot.sh','uninstall.sh')
+PROGRAM = ('.infrastructure/desk.py','.infrastructure/game.py','.infrastructure/_NO_CLUES_HERE.txt','index.html','readme.txt','start.sh','reset.sh','reboot.sh','uninstall.sh')
 STATE = ('player.dat','.hands.json','support.log','brand.pal','.audit-v3')
 LOCK = threading.Lock()
 
@@ -79,6 +80,10 @@ def remove(fd):
     safe(targets)
     for name in targets:
         Path(name).unlink(missing_ok=True)
+    try:
+        Path('.infrastructure').rmdir()
+    except OSError:
+        print('Extra infrastructure files left in place.')
     if not keep:
         try:
             HOME.rmdir()  # Only succeeds if absolutely empty
@@ -184,7 +189,7 @@ def serve():
 
 def main():
     global game
-    if os.geteuid()==0 or HOME.is_symlink() or HOME.resolve()!=Path(__file__).resolve().parent:
+    if os.geteuid()==0 or HOME.is_symlink() or (HOME.resolve()/'.infrastructure')!=Path(__file__).resolve().parent:
         abort('Use your normal account and the installed copy under ~/casino.')
     os.chdir(HOME)
     os.umask(0o077)
@@ -196,7 +201,7 @@ def main():
     if cmd == ['uninstall']:
         remove(fd)
         return
-    sys.path.insert(0,str(HOME))
+    sys.path.insert(0,str(HOME/'.infrastructure'))
     import game
     if cmd not in (['init'],['start'],['reboot'],['reset'],['reset','--all']):
         abort('Use ./start.sh, ./reboot.sh, ./reset.sh [--all] or ./uninstall.sh.')

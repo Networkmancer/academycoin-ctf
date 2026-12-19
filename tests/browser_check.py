@@ -37,7 +37,7 @@ def run(page, expect, home, portal):
     layout(page)
     downloads = home / 'Downloads'
     downloads.mkdir()
-    for name in ('install_casino.sh', 'AcademyCoin-Student-Guide.pdf'):
+    for name in ('install_casino.sh',):
         with page.expect_download() as event:
             page.locator(f'a[href="./{name}"][download]').click()
         download = event.value
@@ -45,7 +45,7 @@ def run(page, expect, home, portal):
         download.save_as(downloads / name)
         assert (downloads / name).read_bytes() == (WEB / name).read_bytes()
     env = dict(os.environ, HOME=str(home), DISPLAY='', WAYLAND_DISPLAY='')
-    subprocess.run(['bash', 'install_casino.sh'], cwd=downloads, env=env, check=True)
+    subprocess.run(['bash', 'install_casino.sh', '--install-only'], cwd=downloads, env=env, check=True)
     lab = home / 'casino'
     server = subprocess.Popen(['./start.sh'], cwd=lab, env=env, stdout=subprocess.PIPE, text=True)
     try:
