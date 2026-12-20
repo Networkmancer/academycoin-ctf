@@ -22,13 +22,11 @@ Use AcademyCoin as an independent lab, a group investigation or a supplemental c
 
 ## What students investigate
 
-What does the casino remember between spins? Where does it get that information?
+How does the casino decide who wins and how much it pays out? More importantly, what happens when someone starts looking at what's holding the whole operation together?
 
 Each student runs a local copy of the casino and compares what happens on screen with what they find in hidden files, encoded records, configuration files and logs. To explain a finding, they trace a change on disk to a decision the server made and a result in the browser.
 
 ![The browser shows a jackpot and 0/4 discoveries while a student opens ~/casino in a Linux terminal and lists its files.](screenshots/AcademyCoin-Browser-Terminal.gif)
-
-The browser says **Jackpot!** For the same spin, `~/casino/support.log` simply says `Spin recorded`.
 
 
 Students can tackle the four findings in any order and use **Check findings** to track their progress. The casino’s entire investor support department lives in `~/casino/Hints/`, with three progressive hints for each finding.
