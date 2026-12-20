@@ -19,7 +19,6 @@ Use AcademyCoin as an independent lab, a group investigation or a supplemental c
 | [Troubleshooting Guide (PDF)](docs/AcademyCoin-Troubleshooting.pdf) | Help with startup, port conflicts and recovery, without revealing the findings. |
 | [Instructor Guide (PDF) · spoilers](guides/AcademyCoin-Instructor-Guide.pdf) | Preparation notes, an optional opening demonstration, the answer key and debrief questions. |
 
-![A spin in the browser sets the reels in motion and updates the AcademyCoin wallet balance.](screenshots/AcademyCoin-Casino.gif)
 
 ## What students investigate
 
@@ -31,7 +30,6 @@ Each student runs a local copy of the casino and compares what happens on screen
 
 The browser says **Jackpot!** For the same spin, `~/casino/support.log` simply says `Spin recorded`.
 
-![The last two lines of support.log show “Spin recorded” and a successful POST request to /api/spin.](screenshots/AcademyCoin-Investigation.gif)
 
 Students can tackle the four findings in any order and use **Check findings** to track their progress. The casino’s entire investor support department lives in `~/casino/Hints/`, with three progressive hints for each finding.
 
